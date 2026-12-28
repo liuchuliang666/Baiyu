@@ -24,6 +24,8 @@ npm start       # 重新构建并启动 Electron
 | 免安装版 | `npm run pack` | `release/Class15/` 整个文件夹，不能只复制 exe |
 | 安装向导 | `npm run installer` | 只需发送 `release/Class15-Setup-0.1.0-x64.exe`，版本取自 package.json |
 
+**双击无窗口且未生成存档？** 部分工作区内 Electron 在加载应用前就会退出（曾观察到退出码 `0x80000003`）。请将整个 `release/Class15` 复制到工作区以外的可写新目录再启动，或用安装包安装到默认位置。换目录后不会自动同步新构建，更新前请备份存档。桌面测试在系统临时目录的独立副本上运行。
+
 仅生成安装向导需要额外安装 [Inno Setup 6](https://jrsoftware.org/isdl.php)。将编译器所在目录加入 PATH，或在当前终端指定完整路径：
 
 ```powershell

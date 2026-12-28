@@ -2,7 +2,8 @@ const { _electron } = require('playwright-core')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
-const folder = fs.mkdtempSync(path.resolve('.smoke-'))
+const temp = path.resolve(require('node:os').tmpdir())
+const folder = fs.mkdtempSync(path.join(temp,'class15-smoke-'))
 const exe = path.join(folder,'十五班元旦联欢.exe')
 delete process.env.ELECTRON_RUN_AS_NODE
 let app
@@ -35,10 +36,10 @@ async function run() {
   await app.close()
   p = await launch()
   await p.getByText('继续游戏').click()
-  assert.match(await p.locator('h2').innerText(),/30/)
+  assert.match(await p.locator('.game h2').innerText(),/30/)
   await p.getByText('完成并返回').click()
   await p.waitForSelector('.tile:disabled')
-  await p.getByText('重新开始').click()
+  await p.getByRole('button',{name:'重新开始'}).click()
   await p.getByText('确认清空').click()
   await p.waitForSelector('dialog',{state:'hidden'})
   assert.equal(await p.locator('.tile:enabled').count(),30)
@@ -46,5 +47,5 @@ async function run() {
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{
   await app?.close()
-  if(path.dirname(folder)===process.cwd() && path.basename(folder).startsWith('.smoke-')) fs.rmSync(folder,{recursive:true,maxRetries:4})
+  if(path.dirname(folder)===temp && path.basename(folder).startsWith('class15-smoke-')) fs.rmSync(folder,{recursive:true,maxRetries:4})
 })
