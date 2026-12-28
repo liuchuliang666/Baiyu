@@ -1,0 +1,36 @@
+const { chromium } = require('playwright-core')
+const { pathToFileURL } = require('node:url')
+const assert = require('node:assert/strict')
+
+async function check() {
+  const browser = await chromium.launch({channel:'msedge', args:['--autoplay-policy=no-user-gesture-required']})
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(5000)
+    const click = label => page.getByText(label).click()
+    const playback = paused => page.waitForFunction(expected => {
+      const a = document.querySelector('audio')
+      return a && a.paused === expected && (expected || a.currentTime > 0)
+    }, paused)
+    await page.goto(pathToFileURL('dist/index.html').href)
+    await playback(false)
+    const media = await page.locator('audio').evaluate(a => [a.loop,a.duration])
+    assert.ok(media[0] && Math.abs(media[1]-129)<.05)
+    await click('开始游戏')
+    await page.locator('.tile').first().click()
+    await playback(false)
+    await click('选它！')
+    await playback(true)
+    await click('返回重选')
+    await playback(false)
+    await click('暂停音乐')
+    await playback(true)
+    await page.reload()
+    await page.getByText('播放音乐').waitFor()
+    await playback(true)
+    await click('播放音乐')
+    await playback(false)
+    console.log('音频循环、自动暂停恢复、手动开关及刷新恢复通过',media)
+  } finally { await browser.close() }
+}
+check().catch(error => { console.error(error); process.exitCode=1 })
