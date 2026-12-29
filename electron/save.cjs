@@ -2,8 +2,14 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 function valid(s) {
-  const id = n => Number.isInteger(n) && n >= 1 && n <= 30
-  return s?.version === 1 && Array.isArray(s.done) && s.done.every(id) &&
+  const id = n => Number.isInteger(n) && n >= 1 && n <= (s.version===1?30:20)
+  if (s?.version===2) {
+    if (!Array.isArray(s.deck) || s.deck.length!==20 || !s.deck.every(n=>[1,2,4,5,6,7,8,9].includes(n)) ||
+        !Array.isArray(s.awards) || s.awards.length!==20 || !s.awards.every(Number.isInteger) ||
+        ![[1,1,2,7,9],[1,1,1,6,11]].some(pool=>pool.every((count,i)=>s.awards.filter(n=>n===i).length===count)) ||
+        !['play','wheel','result'].includes(s.stage) || (!s.current && s.stage!=='play')) return false
+  } else if(s?.version!==1) return false
+  return Array.isArray(s.done) && s.done.every(id) &&
     (s.music === undefined || typeof s.music === 'boolean') &&
     new Set(s.done).size === s.done.length &&
     (s.current === null || (id(s.current) && !s.done.includes(s.current)))

@@ -12,7 +12,7 @@ defineEmits(['start','resume','fullscreen'])
       <div class="subtitle">趣味小游戏</div>
       <nav>
         <button @click="$emit('start')">开始游戏 <small>START</small></button>
-        <button :disabled="!state.current && !state.done.length" @click="$emit('resume')">继续游戏 <small>{{state.current ? `第 ${state.current} 号` : state.done.length ? `${state.done.length} / 30` : 'CONTINUE'}}</small></button>
+        <button :disabled="!state.current && !state.done.length" @click="$emit('resume')">继续游戏 <small>{{state.current ? `第 ${state.current} 号` : state.done.length ? `${state.done.length} / 20` : 'CONTINUE'}}</small></button>
         <button @click="$emit('fullscreen')">{{full?'退出全屏':'全屏显示'}} <small>{{full?'WINDOW':'FULL SCREEN'}}</small></button>
       </nav>
     </div>

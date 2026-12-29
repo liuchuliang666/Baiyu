@@ -18,7 +18,7 @@ h1,h2{margin:0;font-weight:900;line-height:1.25}
 h1{font-size:min(2.2vw,3.9vh);letter-spacing:.1em}
 h1:before,h1:after{content:'✦';color:#86aaf9;margin:0 .65em}
 em{color:var(--blue);font-style:normal}
-.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(3,minmax(0,1fr));padding:2vh 0 1vh;gap:2vh 1vw}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(4,minmax(0,1fr));padding:2vh 6vw 1vh;gap:2vh 1vw}
 .tile{position:relative;border:0;border-radius:18px;min-width:0;display:grid;place-items:center;background:none;padding:0}
 .tile img{width:min(8.3vw,16vh);transform:translate(-2%,-8%);mix-blend-mode:multiply;pointer-events:none}
 .tile b{position:absolute;top:66%;width:min(6.1vw,11.5vh);border:1.5px solid #667891;box-shadow:0 2px 0 #27477522;transform:rotate(-1.5deg);background:white;color:var(--blue);font:800 min(2.05vw,3.75vh)/1.44 Arial}
@@ -43,7 +43,10 @@ h2{font-size:min(3vw,5vh)}
 .actions{justify-content:center;gap:1.4em;margin-top:3vh}
 .actions button{font-size:1.2em;padding:.6em 1.6em}
 .primary,.primary:enabled:hover{background:var(--blue);color:white}
-.game{margin:auto auto 10vh;width:88%;max-height:80vh;overflow:auto}
+.game{margin:auto auto 8vh;width:93%;height:82vh;padding:2vh 2vw;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.hint{margin:.6vh 0 1vh;font-size:min(1.7vw,2.8vh);color:#47709c}
+.playarea{width:100%;flex:1;display:grid;align-items:center}
+.game>.actions{margin-top:1.5vh}
 .empty{font-size:1.5em;margin:12vh 0;color:#656679}
-@media(max-aspect-ratio:5/4){main{height:auto}.grid{grid-template-columns:repeat(5,1fr);grid-template-rows:none;grid-auto-rows:19vw}.title{top:6vh}h1{font-size:3vw}.tile img{width:15vw}.tile b{font-size:3vw;width:10vw}}
+@media(max-aspect-ratio:5/4){.title{top:6vh}h1{font-size:3vw}.tile img{width:min(15vw,15vh)}.tile b{font-size:3vw;width:10vw}}
 @media(prefers-reduced-motion:reduce){.hero img{animation:none}*{transition:none!important}}

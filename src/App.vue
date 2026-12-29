@@ -1,5 +1,8 @@
 <script setup>
-import { ref, shallowRef, onMounted, nextTick } from 'vue'
+import { computed, ref, shallowRef, onMounted, nextTick } from 'vue'
+import Wheel from './Wheel.vue'
+import { games, initial as makeSave } from './party.mjs'
+import clips from './games/06/clips'
 import logo from '../assets/zgd_logo.png'
 import TitleScreen from './TitleScreen.vue'
 import LobbyMusic from './LobbyMusic.vue'
@@ -7,17 +10,21 @@ import LobbyMusic from './LobbyMusic.vue'
 const pages = import.meta.glob('./games/*/index.vue', { eager: true, import: 'default' })
 const num = n => String(n).padStart(2, '0')
 const page = n => pages[`./games/${num(n)}/index.vue`]
-const initial = () => ({ version: 1, done: [], current: null })
+const initial = old => makeSave(old, clips.length>0)
 const store = window.party ?? {
   read: () => JSON.parse(localStorage.getItem('class15')) ?? initial(),
   write: value => localStorage.setItem('class15', JSON.stringify(value))
 }
 const state = shallowRef(null)
+const game = computed(()=>{
+  const id=state.value.deck[state.value.current-1]
+  return id===6 && !clips.length ? 1 : id
+})
 const home = ref(true), direction = ref('normal')
 const modal = ref(null), hero = ref(null), selected = ref(null), motion = ref(''), speed = ref('')
 const busy = ref(false), full = ref(false)
 onMounted(async () => {
-  state.value = await store.read()
+  state.value = initial(await store.read())
   document.onfullscreenchange = () => { full.value = !!document.fullscreenElement }
 })
 function fullscreen() {
@@ -53,21 +60,26 @@ async function commit(next, navigate = true) {
     alert('保存失败，请检查安装目录是否可写，进度未更改。')
   } finally { busy.value = false }
 }
-function finish() {
+function finish(again=false) {
   const {done, current} = state.value
-  commit({version: 1, current:null, done:[...done, current]})
+  if(again) {
+    replay.value=true
+    return
+  }
+  commit({...state.value, stage:'play', current:null, done:[...done, current]})
 }
+const replay=ref(false)
 </script>
 
 <template>
   <main v-if="state">
     <LobbyMusic :home="home" :active="home || !state.current" :enabled="state.music !== false" :busy="busy" @change="commit({...state, music:$event}, false)" />
-    <TitleScreen v-if="home" :state="state" :full="full" @fullscreen="fullscreen" @resume="home=false" @start="state.current || state.done.length ? choose(null) : home=false" />
+    <TitleScreen v-if="home" :state="state" :full="full" @fullscreen="fullscreen" @resume="home=false" @start="state.current || state.done.length ? choose(null) : commit(initial())" />
     <template v-else>
     <header>
       <div class="brand">武钢三中 · 高三十五班</div>
       <div class="tools">
-        <button @click="home=true">返回标题</button>
+        <button @click="home=true;replay=false">返回标题</button>
         <button v-if="!state.current" @click="choose(null)" :disabled="!state.done.length">
           <svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>重新开始
         </button>
@@ -76,20 +88,25 @@ function finish() {
     </header>
     <template v-if="!state.current">
       <section class="title">
-        <h1>{{state.done.length === 30 ? '全部完成，元旦快乐！' : '元旦联欢趣味小游戏'}}</h1>
+        <h1>{{state.done.length === 20 ? '全部完成，元旦快乐！' : '元旦联欢趣味小游戏'}}</h1>
       </section>
       <section class="grid">
-        <button v-for="n in 30" :key="n" class="tile" :aria-label="`${n}号`" :disabled="state.done.includes(n)" @click="choose(n,$event)">
+        <button v-for="n in 20" :key="n" class="tile" :aria-label="`${n}号`" :disabled="state.done.includes(n)" @click="choose(n,$event)">
           <img :src="logo" draggable="false" alt="">
           <b>{{state.done.includes(n)?'✓ ':''}}{{n}}</b>
         </button>
       </section>
-      <footer><strong>已完成 <em>{{num(state.done.length)}}</em> / 30</strong><div class="track"><i v-for="n in 30" :key="n" :class="{lit:n<=state.done.length}"></i></div></footer>
+      <footer><strong>已完成 <em>{{num(state.done.length)}}</em> / 20</strong><div class="track"><i v-for="n in 20" :key="n" :class="{lit:n<=state.done.length}"></i></div></footer>
     </template>
     <section v-else class="game">
-      <h2>第 {{num(state.current)}} 号</h2>
-      <component :is="page(state.current)" />
-      <div class="actions"><button @click="commit({...state,current:null})">返回重选</button><button class="primary" @click="finish">完成并返回</button></div>
+      <Wheel v-if="state.stage!=='play' && !replay" :awards="state.awards" :award="state.awards[state.current-1]" :result="state.stage==='result'" :busy="busy" @land="commit({...state,stage:'result'},false)" @again="finish(true)" @finish="finish()" />
+      <template v-else>
+        <h2><em>{{num(state.current)}} · </em>{{games[game][0]}}</h2>
+        <p class="hint">{{replay?'再来一次吧！ · ':''}}{{games[game][1]}}</p>
+        <div class="playarea"><component :is="page(game)" /></div>
+        <div class="actions" v-if="replay"><button @click="replay=false">返回抽奖结果</button></div>
+        <div class="actions" v-else><button :disabled="busy" @click="commit({...state,current:null})">返回重选</button><button class="primary" :disabled="busy" @click="commit({...state,stage:'wheel'})">完成，去抽奖</button></div>
+      </template>
     </section>
     </template>
     <dialog ref="modal" @cancel="busy && $event.preventDefault()">

@@ -5,6 +5,25 @@ const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
 
+test('20 框固定奖池，读档不重抽，拒绝重复特别奖', async t=>{
+  const { initial }=await import('../src/party.mjs')
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'class15-'))
+  t.after(()=>fs.rmSync(dir,{recursive:true}))
+  const store=storage(dir), s=initial()
+  assert.equal(new Set(s.deck).size,8)
+  const decks=Array.from({length:100},()=>initial({},false).deck)
+  assert.ok(decks.every(deck=>deck.length===20 && !deck.includes(6)))
+  for(let i=0;i<20;i++) assert.ok(new Set(decks.map(deck=>deck[i])).size>1)
+  assert.deepEqual([0,1,2,3,4].map(id=>s.awards.filter(a=>a===id).length),[1,1,2,7,9])
+  const old={...s,awards:[1,1,1,6,11].flatMap((n,i)=>Array(n).fill(i))}
+  store.write(old)
+  assert.deepEqual(initial(store.read()),old)
+  store.write(s)
+  assert.deepEqual(initial(store.read()),s)
+  assert.throws(()=>store.write({...s,awards:s.awards.map(a=>a===1?0:a)}))
+  assert.throws(()=>store.write({...s,current:21}))
+})
+
 test('恢复当前页和已完成编号，拒绝无效存档', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'class15-'))
   t.after(() => fs.rmSync(dir, {recursive:true}))
