@@ -1,124 +1,248 @@
 <script setup>
-import { computed, ref, shallowRef, onMounted, nextTick } from 'vue'
-import Wheel from './Wheel.vue'
-import { games, initial as makeSave } from './party.mjs'
-import clips from './games/06/clips'
-import logo from '../assets/zgd_logo.png'
-import TitleScreen from './TitleScreen.vue'
-import LobbyMusic from './LobbyMusic.vue'
+import {computed,shallowRef,ref,onMounted,onUnmounted,nextTick} from 'vue'
+import Title from './visual/Title.vue'
+import Scene from './visual/Scene.vue'
+import Stage from './stage/Stage.vue'
+import Party from './Party.vue'
+import Corner from './Corner.vue'
+import Score from './story/Score.vue'
+import {script,choices} from './story/script.js'
+import {programs,labels,endings,library,newSlot,restore,goto,route,finishShow,label} from './story/flow.mjs'
+import {prizes} from './party.mjs'
 
-const pages = import.meta.glob('./games/*/index.vue', { eager: true, import: 'default' })
-const num = n => String(n).padStart(2, '0')
-const page = n => pages[`./games/${num(n)}/index.vue`]
-const initial = old => makeSave(old, clips.length>0)
-const store = window.party ?? {
-  read: () => JSON.parse(localStorage.getItem('class15')) ?? initial(),
-  write: value => localStorage.setItem('class15', JSON.stringify(value))
+const store=window.party??{
+  read:()=>JSON.parse(localStorage.getItem('class15')),
+  write:value=>localStorage.setItem('class15',JSON.stringify(value))
 }
-const state = shallowRef(null)
-const game = computed(()=>{
-  const id=state.value.deck[state.value.current-1]
-  return id===6 && !clips.length ? 1 : id
+const db=shallowRef(null),home=ref(true),auto=ref(false),busy=ref(false)
+const modal=ref(null),panel=ref(''),notice=ref(''),error=ref('')
+const slot=computed(()=>db.value?.slots[db.value.active])
+const story=computed(()=>slot.value?.story)
+const mode=computed(()=>home.value?'title':story.value.mode)
+const node=computed(()=>story.value?.node)
+const lines=computed(()=>script[node.value]??[])
+const last=computed(()=>story.value.line===lines.value.length-1)
+const remaining=computed(()=>Object.keys(programs).filter(id=>!slot.value.played.includes(id)))
+const options=computed(()=>{
+  if(!last.value) return []
+  if(node.value==='group1'||node.value==='group2') return remaining.value.length?[...remaining.value.map(id=>programs[id]),'提前离场']:['节目已结束 · 继续剧情']
+  if(node.value==='bad') return ['下一场晚会 · 重新相遇','回到标题']
+  if(endings.includes(node.value)) return ['回到标题']
+  return choices[node.value]??[]
 })
-const home = ref(true), direction = ref('normal')
-const modal = ref(null), hero = ref(null), selected = ref(null), motion = ref(''), speed = ref('')
-const busy = ref(false), full = ref(false)
-onMounted(async () => {
-  state.value = initial(await store.read())
-  document.onfullscreenchange = () => { full.value = !!document.fullscreenElement }
+const backdrop=computed(()=>{
+  const n=node.value
+  if(endings.includes(n)) return n
+  if(n==='intro') return story.value.line<2?'cg1':'bg1'
+  if(n==='finalChoice') return 'cg2'
+  if(n.startsWith('group')||n==='finale') return 'bg3'
+  return n.startsWith('after')?'bg2':'bg1'
 })
-function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen()
-  else document.documentElement.requestFullscreen()
+const interlude=computed(()=>mode.value==='games' && ['back1','back2'].includes(node.value))
+const score=computed(()=>{
+  if(mode.value==='title')return 'title'
+  if(interlude.value){
+    const {music,current,deck,stage}=slot.value.party
+    if(music===false || (stage==='play' && [2,5,6].includes(deck[current-1])))return 'off'
+    return node.value==='back1'?'rag':'bells'
+  }
+  if(mode.value!=='scene')return 'off'
+  const n=node.value
+  if(n==='bad' && story.value.line>1)return 'off'
+  if(endings.includes(n))return n
+  if(n.startsWith('after'))return 'waltz'
+  if(n==='intro'||n.startsWith('group')||n.startsWith('before'))return 'prelude'
+  return 'story'
+})
+let timer
+function toast(text){notice.value=text; clearTimeout(timer); timer=setTimeout(()=>notice.value='',2300)}
+async function write(value){
+  if(busy.value) return false
+  busy.value=true
+  try{await store.write(value); db.value=value; error.value=''; return true}
+  catch{auto.value=false;error.value='存档失败，进度未更改。请检查目录权限和磁盘空间后重试。';return false}
+  finally{busy.value=false}
 }
-async function choose(n, event) {
-  const from = event?.currentTarget.querySelector('img').getBoundingClientRect()
-  selected.value = n
-  motion.value = ['hop', 'spin', 'flip', 'vertical'][Math.floor(Math.random() * 4)]
-  direction.value = Math.random() < .5 ? 'normal' : 'reverse'
-  speed.value = `${320 + Math.random() * 780}ms`
-  await nextTick()
-  modal.value.showModal()
-  if (!n || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  const to = hero.value.getBoundingClientRect()
-  const dx = from.x + from.width / 2 - to.x - to.width / 2
-  const dy = from.y + from.height / 2 - to.y - to.height / 2
-  hero.value.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.width/to.width})`}, {transform:'none'}], {duration:440, easing:'cubic-bezier(.2,.7,.2,1)'})
+async function update(value,index=db.value.active,record=false){
+  const slots=db.value.slots.slice()
+  if(record){
+    const {log,...page}=slot.value.story
+    const next=value.story.log
+    const retained=log.length?next.lastIndexOf(log.at(-1))+1:0
+    const dropped=log.slice(0,log.length-retained)
+    value={...value,trail:[...(slot.value.trail??[]),{page,retained,dropped}].slice(-150)}
+  }
+  slots[index]={...value,updated:Date.now()}
+  return write({...db.value,active:index,slots})
 }
-async function commit(next, navigate = true) {
-  if (busy.value) return
-  busy.value = true
-  try {
-    const saved = { music: state.value.music ?? true, ...next }
-    await store.write(saved)
-    state.value = saved
-    if (navigate) {
-      home.value = false
-      modal.value.close()
-    }
-  } catch {
-    alert('保存失败，请检查安装目录是否可写，进度未更改。')
-  } finally { busy.value = false }
+const navigate=value=>update(value,db.value.active,true)
+const changeStory=s=>update({...slot.value,story:s},db.value.active,s.node!==node.value||s.line!==story.value.line||s.mode!==story.value.mode)
+const canUndo=computed(()=>!home.value && !!(slot.value?.trail?.length || (mode.value==='scene' && story.value.line>0) || (mode.value==='stage' && story.value.step>0)))
+function previous(){
+  if(!canUndo.value || busy.value || document.querySelector('dialog[open],.curtain'))return
+  auto.value=false;notice.value=''
+  const s=story.value
+  if(s.mode==='stage' && s.step>0)return changeStory({...s,step:s.step-1,time:0})
+  const trail=[...(slot.value.trail??[])]
+  const {page,retained,dropped}=trail.pop()??{page:{...s,line:s.line-1},retained:s.log.length-1,dropped:[]}
+  const log=[...dropped,...s.log.slice(0,retained)]
+  return update({...slot.value,trail,story:{...page,log}})
 }
-function finish(again=false) {
-  const {done, current} = state.value
-  if(again) {
-    replay.value=true
+const persist=party=>update({...slot.value,party})
+function close(){modal.value?.close();panel.value=''}
+function title(){if(!busy.value){close();auto.value=false;home.value=true;notice.value=''}}
+function open(name){
+  if(busy.value) return
+  auto.value=false;panel.value=name
+  if(!modal.value.open)modal.value.showModal()
+  nextTick(()=>{modal.value.scrollTop=name==='history'?modal.value.scrollHeight:0})
+}
+async function start(games=false,index=db.value.slots.indexOf(null)){
+  if(index===-1) return open(games?'newGames':'new')
+  if(db.value.slots[index]&&!confirm(`覆盖晚会 ${index+1} 的所有剧情、书签和奖池？此操作不可撤销。`))return
+  const value=newSlot()
+  if(games)value.story.mode='games'
+  if(await update(value,index)){close();home.value=false}
+}
+async function load(i){
+  if(await write({...db.value,active:i})){close();home.value=false;notice.value=''}
+}
+async function enterGames(){
+  if(!slot.value) return start(true)
+  const s=story.value
+  if(s.mode==='games') return load(db.value.active)
+  if(await changeStory({...s,mode:'games',returnMode:s.mode})){close();home.value=false;auto.value=false}
+}
+function back(){const {returnMode,...s}=story.value;return changeStory({...s,mode:returnMode??'scene'})}
+async function advance(i,skip=false){
+  if(busy.value||panel.value||mode.value!=='scene')return
+  const s=story.value, n=node.value
+  if(n.startsWith('group') && remaining.value.length && i===remaining.value.length){
+    if(confirm('确定提前离场，进入提前结束的剧情？'))await jump('quiet')
     return
   }
-  commit({...state.value, stage:'play', current:null, done:[...done, current]})
+  if(options.value.length && i==null)return
+  if(last.value && endings.includes(n) && (n!=='bad'||i===1))return title()
+  const stop=skip?lines.value.length-1:s.line+1
+  const add=lines.value.slice(s.line,stop).map(([actor,text])=>[actor,text])
+  if(i!=null)add.push(['选择',options.value[i]])
+  const saved={...s,log:[...s.log,...add].slice(-150)}
+  if(!last.value)return changeStory({...saved,line:stop})
+  const target=route({...slot.value,story:saved},i)
+  if(target.story.mode!=='scene'||i!=null)auto.value=false
+  if(await navigate(target) && target.story.e>s.e)toast('被看见  +1')
 }
-const replay=ref(false)
+async function bookmark(i){
+  const marks=slot.value.marks.slice()
+  if(marks[i]&&!confirm('覆盖这个剧情书签？'))return
+  marks[i]={story:story.value,time:Date.now()}
+  if(await update({...slot.value,marks})){close();toast('书签已保存 · '+(i+1))}
+}
+async function rewind(m){
+  if(!confirm('回到该段剧情？演出和奖池记录不会回退。'))return
+  if(await update({...restore(slot.value,m.story),trail:[]})){home.value=false;close()}
+}
+async function jump(n){if(await changeStory(goto(story.value,n))){home.value=false;close()}}
+async function show(id){
+  if(await changeStory({...story.value,mode:'stage',id,step:0,time:0})){home.value=false;close()}
+}
+async function finish(){if(await navigate(finishShow(slot.value,story.value.id)))close()}
+function setting(key,event){return write({...db.value,settings:{...db.value.settings,[key]:Number(event.target.value)}})}
+function fullscreen(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+function exit(){if(confirm('进度已自动保存，退出《白羽》？')) window.close()}
+const status=ref('')
+let feedback
+async function manual(){
+  if(!db.value)return
+  const time=document.querySelector('.live-stage video')?.currentTime
+  const ok=slot.value?await changeStory({...story.value,...(time!=null?{time}:{})}):await write(db.value)
+  status.value=ok?(slot.value?'已保存 · 晚会 0'+(db.value.active+1):'设置已保存'):'未保存，请重试'
+  clearTimeout(feedback);feedback=setTimeout(()=>status.value='',1800)
+}
+function key(event){
+  if(['ArrowLeft','PageUp'].includes(event.key) && canUndo.value && !event.ctrlKey && !event.altKey && !event.metaKey && !event.target.closest?.('input,textarea,select,[contenteditable]') && !document.querySelector('dialog[open],.curtain')){
+    event.preventDefault();event.stopPropagation();if(!event.repeat)previous();return
+  }
+  if(event.ctrlKey&&event.code==='KeyS'){event.preventDefault();if(!event.repeat)manual();return}
+  if(event.key==='F8'&&!event.repeat && db.value){
+    event.preventDefault()
+    if(document.querySelector('dialog[open]')&&!panel.value)return
+    if(panel.value)close();else open(slot.value?'host':'new')
+  }
+}
+onMounted(async()=>{
+  try{db.value=library(await store.read());document.addEventListener('keydown',key,true)}
+  catch{error.value='无法读取存档，请检查存档文件。'}
+})
+onUnmounted(()=>{document.removeEventListener('keydown',key,true);clearTimeout(timer);clearTimeout(feedback)})
+const headings={load:'读取存档',new:'新建晚会',newGames:'新建互动晚会',save:'保存剧情书签',history:'对白回顾',settings:'演出设置',host:'现场控制'}
+const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 </script>
 
 <template>
-  <main v-if="state">
-    <LobbyMusic :home="home" :active="home || !state.current" :enabled="state.music !== false" :busy="busy" @change="commit({...state, music:$event}, false)" />
-    <TitleScreen v-if="home" :state="state" :full="full" @fullscreen="fullscreen" @resume="home=false" @start="state.current || state.done.length ? choose(null) : commit(initial())" />
-    <template v-else>
-    <header>
-      <div class="brand">武钢三中 · 高三十五班</div>
-      <div class="tools">
-        <button @click="home=true;replay=false">返回标题</button>
-        <button v-if="!state.current" @click="choose(null)" :disabled="!state.done.length">
-          <svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 9a9 9 0 1 1 0 7"/></svg>重新开始
-        </button>
-        <button @click="fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>{{full?'退出全屏':'全屏'}}</button>
-      </div>
-    </header>
-    <template v-if="!state.current">
-      <section class="title">
-        <h1>{{state.done.length === 20 ? '全部完成，元旦快乐！' : '元旦联欢趣味小游戏'}}</h1>
-      </section>
-      <section class="grid">
-        <button v-for="n in 20" :key="n" class="tile" :aria-label="`${n}号`" :disabled="state.done.includes(n)" @click="choose(n,$event)">
-          <img :src="logo" draggable="false" alt="">
-          <b>{{state.done.includes(n)?'✓ ':''}}{{n}}</b>
-        </button>
-      </section>
-      <footer><strong>已完成 <em>{{num(state.done.length)}}</em> / 20</strong><div class="track"><i v-for="n in 20" :key="n" :class="{lit:n<=state.done.length}"></i></div></footer>
-    </template>
-    <section v-else class="game">
-      <Wheel v-if="state.stage!=='play' && !replay" :awards="state.awards" :award="state.awards[state.current-1]" :result="state.stage==='result'" :busy="busy" @land="commit({...state,stage:'result'},false)" @again="finish(true)" @finish="finish()" />
-      <template v-else>
-        <h2><em>{{num(state.current)}} · </em>{{games[game][0]}}</h2>
-        <p class="hint">{{replay?'再来一次吧！ · ':''}}{{games[game][1]}}</p>
-        <div class="playarea"><component :is="page(game)" /></div>
-        <div class="actions" v-if="replay"><button @click="replay=false">返回抽奖结果</button></div>
-        <div class="actions" v-else><button :disabled="busy" @click="commit({...state,current:null})">返回重选</button><button class="primary" :disabled="busy" @click="commit({...state,stage:'wheel'})">完成，去抽奖</button></div>
-      </template>
-    </section>
-    </template>
-    <dialog ref="modal" @cancel="busy && $event.preventDefault()">
-      <template v-if="selected">
-        <h2>确定选择 <em>{{selected}}</em> 号吗？</h2>
-        <div class="hero" ref="hero"><img :src="logo" :class="motion" :style="{'--speed':speed,animationDirection:direction}" alt=""></div>
-      </template>
-      <template v-else><h2>重新开始？</h2><p>将清空当前选择和所有已完成的记录。</p></template>
-      <div class="actions">
-        <button autofocus :disabled="busy" @click="modal.close()">再想想</button>
-        <button class="primary" :disabled="busy" @click="commit(selected ? {...state,current:selected} : initial())">{{selected?'选它！':'确认清空'}}</button>
+  <template v-if="db">
+    <Score :mode="score" :volume="db.settings.volume"/>
+    <Title v-if="home" :has-save="!!slot" subtitle="武钢三中 · 高三十五班元旦联欢" @start="start()" @resume="home=false" @games="enterGames" @load="open('load')" @settings="open('settings')" @exit="exit"/>
+    <Scene v-else-if="mode==='scene'" :line="lines[story.line]" :node="node" :scene="backdrop" :e="story.e" :options="options" :speed="db.settings.speed" :auto="auto" :notice="notice"
+      @next="advance()" @choose="advance($event)" @skip="advance(undefined,true)" @auto="auto=!auto" @home="title" @save="open('save')" @load="open('load')" @settings="open('settings')" @history="open('history')"/>
+    <Stage v-else-if="mode==='stage'" :key="db.active+':'+story.id" :id="story.id" :step="story.step" :time="story.time" :blocked="!!panel" @time="changeStory({...story,time:$event})" @step="changeStory({...story,step:$event,time:0})" @finish="finish"/>
+    <Party v-else :key="db.active" :state="slot.party" :interlude="interlude" :penguin-mode="db.settings.penguin" :busy="busy" :volume="db.settings.volume" :persist="persist" @back="back" @home="title" @load="open('load')"/>
+    <Corner :can-undo="canUndo" @previous="previous" :enabled="!!db.settings.penguin" :status="status" @save="manual" @toggle="write({...db,settings:{...db.settings,penguin:!db.settings.penguin}})"/>
+    <dialog ref="modal" class="desk" @cancel.prevent="close" @click.self="close">
+      <div class="paper">
+        <div class="bar"><h2>{{headings[panel]}}</h2><button @click="close">关闭 ×</button></div>
+        <p v-if="error">{{error}}</p>
+        <template v-if="['load','new','newGames'].includes(panel)">
+          <p>每场晚会独立自动保存。新建晚会将重新分配节目互动和奖池。</p>
+          <div class="slots">
+            <button v-for="(v,i) in db.slots" :key="i" :class="{active:i===db.active}" @click="v&&panel==='load'?load(i):start(panel==='newGames',i)">
+              <small>晚会 0{{i+1}} {{i===db.active?' · 当前':''}}</small>
+              <b>{{v?label(v.story):'＋ 新建晚会'}}</b>
+              <small v-if="v">{{panel==='load'?date(v.updated):'覆盖此存档'}} · 互动 {{v.party.done.length}}/20</small>
+            </button>
+          </div>
+        </template>
+        <template v-if="slot && (panel==='save'||panel==='load')">
+          <h3>晚会 0{{db.active+1}} · 剧情书签</h3>
+          <p>书签只回溯剧情，不退回已发的奖品或清除演出记录。</p>
+          <div class="slots">
+            <button v-for="(m,i) in slot.marks" :key="i" :disabled="!m&&panel==='load'" @click="panel==='save'?bookmark(i):rewind(m)">
+              <small>书签 0{{i+1}}</small><b>{{m?label(m.story):'空位'}}</b>
+              <small v-if="m">第 {{m.story.line+1}} 句 · {{date(m.time)}}</small>
+            </button>
+          </div>
+        </template>
+        <template v-if="panel==='settings'">
+          <label>文字间隔 <input type="range" min="0" max="90" :value="db.settings.speed" @change="setting('speed',$event)">{{db.settings.speed}} ms</label>
+          <label>背景音乐 <input type="range" min="0" max="1" step="0.01" :value="db.settings.volume" @change="setting('volume',$event)">{{Math.round(db.settings.volume*100)}}%</label>
+          <button @click="fullscreen">切换全屏</button> <button v-if="slot" @click="open('host')">现场控制 · F8</button>
+          <p>空格 / 回车推进对白。每句自动保存，节目由现场人员手动结束。</p>
+        </template>
+        <template v-if="panel==='history'">
+          <p v-for="([who,text],i) in [...story.log,lines[story.line]]" :key="i"><em>{{who||'旁白'}}</em>　{{text}}</p>
+        </template>
+        <template v-if="panel==='host'">
+          <p>晚会 0{{db.active+1}}　{{label(story)}}　·　被看见 {{story.e}}　·　循环 {{story.loop}}</p>
+          <h3>现场节目</h3>
+          <button v-for="(name,id) in programs" :key="id" @click="show(id)">{{slot.played.includes(id)?'✓ ':''}}{{name}}</button>
+          <button v-if="story.mode==='stage'" @click="finish">结束当前节目</button>
+          <h3>跳转剧情</h3>
+          <button v-for="(name,n) in labels" :key="n" @click="jump(n)">{{name}}</button>
+          <h3>中场互动 · {{slot.party.done.length}} / 20</h3>
+          <p>{{slot.party.done.map(n=>`${n}号 ${prizes[slot.party.awards[n-1]]}`).join('　')}}</p>
+          <button @click="enterGames">进入小游戏</button><button @click="open('save')">存书签</button><button @click="open('load')">读取存档</button><button @click="open('settings')">设置</button><button @click="title">返回标题</button>
+        </template>
       </div>
     </dialog>
-  </main>
+  </template>
+  <div v-if="error" class="failure">{{error}}</div>
 </template>
+
+<style scoped>
+.desk{width:min(840px,87vw);max-height:86vh;overflow:auto;text-align:left;padding:0;background:linear-gradient(150deg,#fff,#ebf5ff);border:1px solid white;border-radius:22px;font-size:clamp(14px,1.15vw,20px)}
+.paper{padding:2em}.bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#f7fbffed;z-index:1}
+.desk h2{font:700 1.7em 'SimSun',serif;letter-spacing:.09em}.desk h3{margin-bottom:.4em}.desk p{line-height:1.7;font-weight:400;color:#526886}
+.desk button{padding:.6em 1em;margin:.2em}.desk button:disabled{opacity:.45}.desk label{display:flex;align-items:center;gap:1em;margin:2em 0}.desk input{width:50%}
+.slots{display:grid;grid-template-columns:repeat(2,1fr);gap:.45em}.slots button{border-radius:12px;text-align:left;display:grid;gap:.35em}.slots small{color:#567699;font-weight:400}.slots .active{border-color:#4286c7;background:#e4f1ff}
+.failure{position:fixed;top:1em;left:10%;background:#821e27;color:white;padding:1em;z-index:99}
+</style>

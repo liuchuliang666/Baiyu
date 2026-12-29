@@ -27,7 +27,9 @@ em{color:var(--blue);font-style:normal}
 .tile:disabled{filter:grayscale(1);opacity:.35}
 footer{height:10vh;gap:1.3em;font-size:.96em;justify-content:center;padding-bottom:2vh}
 footer em{font:bold 1.35em Arial;margin-left:.35em}
-.track{display:flex;gap:3px;width:23vw}
+.track{display:flex;gap:3px;width:min(23vw,calc(100vw - 720px))}
+footer{padding-right:85px;flex-shrink:0}
+footer button{padding:.45em 1.4em}
 .track i{flex:1;height:.62em;background:#dce8fc;border-radius:3px}.track .lit{background:var(--blue)}
 dialog,.game{text-align:center;background:white;color:var(--ink);padding:5vh 4vw;border:2px solid #b4ccff;border-radius:30px;box-shadow:0 14px 65px #15325e30;overflow:visible}
 dialog::backdrop{background:#132c5599;backdrop-filter:blur(5px)}
@@ -43,7 +45,7 @@ h2{font-size:min(3vw,5vh)}
 .actions{justify-content:center;gap:1.4em;margin-top:3vh}
 .actions button{font-size:1.2em;padding:.6em 1.6em}
 .primary,.primary:enabled:hover{background:var(--blue);color:white}
-.game{margin:auto auto 8vh;width:93%;height:82vh;padding:2vh 2vw;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+.game{margin:auto;width:93%;height:80vh;padding:2vh 2vw;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .hint{margin:.6vh 0 1vh;font-size:min(1.7vw,2.8vh);color:#47709c}
 .playarea{width:100%;flex:1;display:grid;align-items:center}
 .game>.actions{margin-top:1.5vh}

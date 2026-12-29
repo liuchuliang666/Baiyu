@@ -2,7 +2,7 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import track from '../assets/lobby.ogg'
 
-const props = defineProps({ home:Boolean, active:Boolean, enabled:Boolean, busy:Boolean })
+const props = defineProps({ home:Boolean, active:Boolean, enabled:Boolean, busy:Boolean, volume:Number, synth:Boolean })
 defineEmits(['change'])
 const audio = ref(null)
 const blocked = ref(false)
@@ -12,7 +12,7 @@ async function sync() {
   const player = audio.value
   if (!player) return
   blocked.value = false
-  if (!props.active || !props.enabled) {
+  if (props.synth || !props.active || !props.enabled) {
     player.pause()
     return
   }
@@ -26,9 +26,10 @@ async function sync() {
 function unlock(event) {
   if (blocked.value && !event.target.closest('.music')) sync()
 }
-watch(() => [props.active, props.enabled], sync)
+watch(() => [props.active, props.enabled, props.synth], sync)
+watch(() => props.volume, v=>audio.value.volume=v)
 onMounted(() => {
-  audio.value.volume = .35
+  audio.value.volume = props.volume ?? .35
   sync()
   document.addEventListener('click', unlock, true)
 })

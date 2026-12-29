@@ -1,0 +1,138 @@
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import Backdrop from './Backdrop.vue'
+import first from '../../prompts/programs/01/fjc.mp4'
+import second from '../../prompts/programs/01/fjc2.mp4'
+import rain from '../../prompts/programs/02/rainylove.mp4'
+import portrait from '../../prompts/programs/02/figure.png'
+
+const props = defineProps({ id: String, step: Number, blocked: Boolean, time:Number })
+const emit = defineEmits(['step','finish','time'])
+function checkpoint(el){
+  if(el!==player.value || el.readyState<1)return
+  current.value=el.currentTime
+  if(Math.abs(el.currentTime-(props.time||start.value)) >= (el.paused ? 0.05 : 2)) emit('time',el.currentTime)
+}
+const shows = {
+  '01': { name: '樊同学 · 演唱', clips: [first, second], cues: ['第一首', '第二首'] },
+  '02': { name: '丁同学 · 演唱', clips: [rain], cues: ['雨爱'], portraitAt: 20 },
+  '03': { name: '霸道睿智爱上雨之', cues: [
+    '1-1　图书馆', '1-2　学生会办公室', '1-3　办公室 · 蒙太奇', '1-4　教学楼雨夜',
+    '2-1　宿舍楼下', '2-2　高级餐厅', '2-3　小公寓与街边', '3-1　天台', '3-3　公园草坪'
+  ] }
+}
+const show = computed(() => shows[props.id])
+const start = computed(() => show.value.start || 0)
+const last = computed(() => props.step === show.value.cues.length - 1)
+const player = ref(null), current = ref(0), duration = ref(0), paused = ref(true)
+const failed = ref(false), visible = ref(true), confirm = ref(false), ended = ref(false)
+let timer
+function hold() { clearTimeout(timer) }
+function clock(seconds) {
+  const n = Math.floor(Math.max(0, seconds))
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2,'0')}`
+}
+function reveal() {
+  clearTimeout(timer)
+  visible.value = true
+  if (!show.value.clips || !paused.value) timer = setTimeout(() => { visible.value = false }, 3000)
+}
+watch(() => [props.id, props.step], () => {
+  current.value = duration.value = start.value
+  paused.value = true
+  confirm.value = ended.value = failed.value = false
+  reveal()
+}, { immediate: true })
+function move(delta) {
+  if (props.step + delta < 0 || props.step + delta >= show.value.cues.length) return
+  player.value?.pause()
+  emit('step', props.step + delta)
+}
+function seek(time) {
+  player.value.currentTime = Math.max(start.value, time)
+  ended.value = false
+  reveal()
+}
+async function toggle() {
+  const el = player.value
+  if (!el) return
+  if (!el.paused) return el.pause()
+  if (failed.value) { failed.value = false; el.load() }
+  if (el.ended || el.currentTime < start.value) seek(start.value)
+  try { await el.play() } catch(e) {
+    if (e.name !== 'AbortError' && el === player.value) failed.value = true
+  }
+}
+function requestExit() {
+  player.value?.pause()
+  confirm.value = true
+}
+function keyboard(e) {
+  if (props.blocked || confirm.value || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('.corner')) return
+  if (e.code==='ArrowLeft' && props.step===0) return
+  if (!['ArrowRight','ArrowLeft','Space','KeyH'].includes(e.code)) return
+  e.preventDefault()
+  e.stopPropagation()
+  if (e.repeat) return
+  if (e.code === 'KeyH') visible.value = !visible.value
+  else if (e.code === 'Space' && player.value) toggle()
+  else move(e.code === 'ArrowLeft' ? -1 : 1)
+}
+onMounted(() => window.addEventListener('keydown', keyboard, true))
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  window.removeEventListener('keydown', keyboard, true)
+})
+</script>
+
+<template>
+  <section class="live-stage" :class="{clear:!visible && !confirm}" @mousemove="reveal" @click="reveal">
+    <div v-if="show.clips" class="screen">
+      <video ref="player" :key="`${id}-${step}`" :src="show.clips[step]" preload="auto" playsinline
+        @loadedmetadata="duration=$event.target.duration; $event.target.currentTime=Math.max(start,time||0)"
+        @timeupdate="checkpoint($event.target)" @playing="paused=false; reveal()" @pause="paused=true; checkpoint($event.target); reveal()"
+        @ended="ended=true; reveal()" @error="failed=true; paused=true; reveal()" />
+      <img v-if="id==='02'" :src="portrait" alt="" :style="{ opacity: Math.min(1, Math.max(0, (current - show.portraitAt) / 1.5)) }">
+    </div>
+    <Backdrop v-else :key="step" :scene="step" />
+    <div v-if="visible && !confirm" class="controls" @click.stop @mousemove.stop="hold" @mouseleave="reveal">
+      <div class="cue"><small>{{show.name}}　/　{{step+1}} · {{show.cues.length}}</small>{{show.cues[step]}}</div>
+      <button v-if="show.cues.length>1" :disabled="step===0" @click="move(-1)">上一{{player?'首':'场'}}</button>
+      <template v-if="show.clips">
+        <button class="accent" @click="toggle">{{failed?'重试':ended?'重播':paused?'播放':'暂停'}}</button>
+        <span v-if="failed">视频无法播放</span>
+        <template v-else>
+          <input type="range" aria-label="节目播放进度" :min="start" :max="duration" :value="current" step="0.1" @input="seek(Number($event.target.value))">
+          <span>{{clock(current)}} / {{clock(duration)}}</span>
+        </template>
+      </template>
+      <button v-if="show.cues.length>1" :disabled="last" :class="{accent:!show.clips||ended}" @click="move(1)">下一{{player?'首':'场'}}</button>
+      <button @click="visible=false">隐藏 · H</button>
+      <button @click="requestExit">结束节目</button>
+    </div>
+    <div v-if="confirm" class="curtain" @click.stop>
+      <div role="alertdialog" aria-label="结束节目确认">
+        <p>{{last?'确认演出结束，回到剧情？':'还有未展示的场次，确定提前结束节目？'}}</p>
+        <button @click="confirm=false; reveal()">留在舞台</button>
+        <button class="accent" @click="emit('finish')">确认结束</button>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.live-stage{position:fixed;inset:0;z-index:10;background:#060910;color:#f6f9ff;display:grid;place-items:center;font:500 clamp(12px,1.1vw,23px)/1.4 'Microsoft YaHei',sans-serif;overflow:hidden}
+.clear{cursor:none}
+.screen{position:relative;width:min(100vw,177.77778vh);aspect-ratio:16/9}
+.screen video{display:block;width:100%;height:100%;object-fit:contain}
+.screen img{position:absolute;left:10.14%;top:36.5%;width:25.18%;aspect-ratio:1;object-fit:cover;object-position:72% 50%;transition:opacity .26s linear;pointer-events:none}
+.controls,.curtain>div{background:#0b1529e6;backdrop-filter:blur(16px);box-shadow:0 10px 50px #0005;border:1px solid #ffffff45;border-radius:1.3em;padding:1em 1.3em}
+.controls{position:absolute;bottom:max(3vh,42px);display:flex;align-items:center;gap:.6em;max-width:96vw;flex-wrap:wrap;justify-content:center}
+.cue{font-weight:bold;text-align:left;padding-right:1em}.cue small{display:block;color:#b5ccec;font-weight:500}
+.live-stage button{font:inherit;white-space:nowrap;background:#ffffff14;color:inherit;border:1px solid #ffffff2e;border-radius:.7em;padding:.55em .9em;cursor:pointer}
+.live-stage button:disabled{opacity:.3;cursor:default}.live-stage .accent{background:#d5e7ff;color:#14294a;font-weight:700}
+.live-stage button:enabled:hover{background:#fff;color:#14294a}.live-stage input{width:14vw;accent-color:#a2d4ff}
+.controls span{font-size:.9em;font-variant-numeric:tabular-nums}
+.curtain{position:absolute;inset:0;display:grid;place-items:center;background:#04071496;text-align:center;font-size:1.2em}
+.curtain p{margin:.5em 0 1.2em}.curtain button{margin:0 .5em}
+</style>
