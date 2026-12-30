@@ -6,6 +6,7 @@ import clip3 from './clip3.webm'
 import clip4 from './clip4.webm'
 import clip5 from './clip5.webm'
 import { drawBag } from '../../party.mjs'
+import VideoView from '../VideoView.vue'
 
 const volume = inject('volume',1)
 
@@ -60,6 +61,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <VideoView v-slot="{large,toggle}">
   <section class="story">
       <video ref="player" :volume="volume" v-show="!['ready', 'error'].includes(stage)" playsinline
       @play="paused = false; monitor()" @pause="paused = true" @timeupdate="checkStop"
@@ -78,8 +80,10 @@ onBeforeUnmount(() => {
         视频播放失败，请检查本地素材。<button @click="draw">换一段</button>
       </template>
       <button v-else @click="paused ? play() : player.pause()">{{ paused ? '继续播放' : '暂停' }}</button>
+      <button v-if="large || !['ready','error'].includes(stage)" @click="toggle">{{large?'缩小 · Esc':'放大观看'}}</button>
     </div>
   </section>
+  </VideoView>
 </template>
 
 <style scoped>
