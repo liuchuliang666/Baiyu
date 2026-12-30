@@ -1,6 +1,7 @@
 <script setup>
-import {ref, computed} from 'vue'
+import {ref, computed, inject} from 'vue'
 import clips from './clips'
+const volume=inject('volume',1)
 const index=ref(-1), ended=ref(false), shown=ref(false), error=ref(false), extra=ref(false)
 const clip=computed(()=>clips[index.value])
 let remaining=[]
@@ -14,14 +15,14 @@ function next(){
 </script>
 <template>
   <div class="film">
-    <video v-if="clip" :key="index" :src="clip.url" autoplay controls @ended="ended=true" @error="error=true"/>
+    <video v-if="clip" :volume="volume" :key="index" :src="clip.url" autoplay controls @ended="ended=true" @error="error=true"/>
     <p v-if="error">视频无法播放，请换一个片段。</p>
     <strong v-if="shown">《{{clip.answer}}》</strong>
     <button v-else-if="ended" @click="shown=true">揭晓答案</button>
     <button @click="next">{{index<0?'开始播放':'再来一次'}}</button>
     <div v-if="shown && clip.question" class="bonus">追问：{{clip.question}}
       <em v-if="extra">{{clip.extra}}</em>
-      <button v-else @click="extra=true">揭晓人物</button>
+      <button v-else @click="extra=true">揭晓追问答案</button>
     </div>
   </div>
 </template>

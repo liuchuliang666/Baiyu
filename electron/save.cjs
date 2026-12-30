@@ -1,17 +1,18 @@
 const fs = require('node:fs')
 const path = require('node:path')
+const programIds = new Set(require('./programs.json').map(p=>p.id))
 
 function valid(s) {
   if (s?.version===3) {
     const story = v => typeof v?.node==='string' && Number.isInteger(v.line) && v.line>=0 &&
       ['scene','stage','games'].includes(v.mode) && Number.isInteger(v.e) && v.e>=0 &&
       Array.isArray(v.seen) && Array.isArray(v.order) && Array.isArray(v.log) &&
-      (v.mode!=='stage' || ['01','02','03'].includes(v.id))
+      (v.mode!=='stage' || programIds.has(v.id))
     return Number.isInteger(s.active) && s.active>=-1 && s.active<6 &&
       Array.isArray(s.slots) && s.slots.length===6 && (s.active===-1 || !!s.slots[s.active]) &&
       Number.isFinite(s.settings?.speed) && Number.isFinite(s.settings?.volume) &&
       s.slots.every(slot=>slot===null || (slot?.party?.version===2 && valid(slot.party) &&
-        Array.isArray(slot.played) && slot.played.every(id=>['01','02','03'].includes(id)) &&
+        Array.isArray(slot.played) && slot.played.every(id=>programIds.has(id)) &&
         story(slot.story) && Array.isArray(slot.marks) && slot.marks.length===6 &&
         slot.marks.every(m=>m===null || story(m?.story))))
   }

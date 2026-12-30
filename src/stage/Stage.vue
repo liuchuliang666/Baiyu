@@ -1,11 +1,18 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Backdrop from './Backdrop.vue'
+import {programs} from '../story/flow.mjs'
 import first from '../../prompts/programs/01/fjc.mp4'
 import second from '../../prompts/programs/01/fjc2.mp4'
 import rain from '../../prompts/programs/02/rainylove.mp4'
 import portrait from '../../prompts/programs/02/figure.png'
+import friendsWine from '../../prompts/programs/04/friends_wine.mp4'
+import hxrHead from '../../prompts/programs/04/hxr_head.png'
+import winter from '../../prompts/programs/05/winter.mp4'
+import lemonade from '../../prompts/programs/06/lemonade.mp4'
+import shinjuku from '../../prompts/programs/07/shinjuku.mp4'
 
+const volume=inject('volume',1)
 const props = defineProps({ id: String, step: Number, blocked: Boolean, time:Number })
 const emit = defineEmits(['step','finish','time'])
 function checkpoint(el){
@@ -14,14 +21,27 @@ function checkpoint(el){
   if(Math.abs(el.currentTime-(props.time||start.value)) >= (el.paused ? 0.05 : 2)) emit('time',el.currentTime)
 }
 const shows = {
-  '01': { name: '樊同学 · 演唱', clips: [first, second], cues: ['第一首', '第二首'] },
+  '01': { name: '樊同学 · 演唱', clips: [first, second], cues: ['凤凰花开的路口', 'secret base ～君がくれたもの～'] },
   '02': { name: '丁同学 · 演唱', clips: [rain], cues: ['雨爱'], portraitAt: 20 },
   '03': { name: '霸道睿智爱上雨之', cues: [
     '1-1　图书馆', '1-2　学生会办公室', '1-3　办公室 · 蒙太奇', '1-4　教学楼雨夜',
     '2-1　宿舍楼下', '2-2　高级餐厅', '2-3　小公寓与街边', '3-1　天台', '3-3　公园草坪'
-  ] }
+  ] },
+  '04': { name: '黄同学 · 演唱', clips: [friendsWine], cues: ['朋友的酒'], headAt: [[73.3, 104.7], [191.5, 223], [235.8, 267.5]], headFade: 0.7 },
+  '05': { name: '汪同学 · 演唱', clips: [winter], cues: ['当冬夜渐暖'] },
+  '06': { name: '程同学 · 舞蹈表演', clips: [lemonade], cues: ['LEMONADE'] },
+  '07': { name: '胡同学 · 诗朗诵', clips: [shinjuku], cues: ['新宿决战'], loop: true }
 }
-const show = computed(() => shows[props.id])
+const show = computed(() => shows[props.id] ?? {name:programs[props.id],cues:['现场演出'],placeholder:true})
+const headOpacity = computed(() => {
+  const ranges = show.value.headAt
+  if (!ranges) return 0
+  const fade = show.value.headFade || 1.5
+  return ranges.reduce((max, [a, b]) => {
+    if (current.value <= a || current.value >= b) return max
+    return Math.max(max, Math.min(1, (current.value - a) / fade, (b - current.value) / fade))
+  }, 0)
+})
 const start = computed(() => show.value.start || 0)
 const last = computed(() => props.step === show.value.cues.length - 1)
 const player = ref(null), current = ref(0), duration = ref(0), paused = ref(true)
@@ -49,7 +69,9 @@ function move(delta) {
   emit('step', props.step + delta)
 }
 function seek(time) {
-  player.value.currentTime = Math.max(start.value, time)
+  const target = Math.max(start.value, time)
+  player.value.currentTime = target
+  current.value = target
   ended.value = false
   reveal()
 }
@@ -88,11 +110,16 @@ onBeforeUnmount(() => {
 <template>
   <section class="live-stage" :class="{clear:!visible && !confirm}" @mousemove="reveal" @click="reveal">
     <div v-if="show.clips" class="screen">
-      <video ref="player" :key="`${id}-${step}`" :src="show.clips[step]" preload="auto" playsinline
+      <video ref="player" :volume="volume" :loop="!!show.loop" :key="`${id}-${step}`" :src="show.clips[step]" preload="auto" playsinline
         @loadedmetadata="duration=$event.target.duration; $event.target.currentTime=Math.max(start,time||0)"
-        @timeupdate="checkpoint($event.target)" @playing="paused=false; reveal()" @pause="paused=true; checkpoint($event.target); reveal()"
+        @timeupdate="checkpoint($event.target)" @seeked="checkpoint($event.target)" @playing="paused=false; reveal()" @pause="paused=true; checkpoint($event.target); reveal()"
         @ended="ended=true; reveal()" @error="failed=true; paused=true; reveal()" />
-      <img v-if="id==='02'" :src="portrait" alt="" :style="{ opacity: Math.min(1, Math.max(0, (current - show.portraitAt) / 1.5)) }">
+      <img v-if="id==='02'" class="rain-portrait" :src="portrait" alt="" :style="{ opacity: Math.min(1, Math.max(0, (current - show.portraitAt) / 1.5)) }">
+      <img v-if="id==='04'" class="head-swap" :src="hxrHead" alt="" :style="{ opacity: headOpacity }">
+    </div>
+    <div v-else-if="show.placeholder" class="stage-card">
+      <small>高三十五班 · 元旦联欢</small>
+      <h1>{{show.name}}</h1>
     </div>
     <Backdrop v-else :key="step" :scene="step" />
     <div v-if="visible && !confirm" class="controls" @click.stop @mousemove.stop="hold" @mouseleave="reveal">
@@ -123,9 +150,13 @@ onBeforeUnmount(() => {
 <style scoped>
 .live-stage{position:fixed;inset:0;z-index:10;background:#060910;color:#f6f9ff;display:grid;place-items:center;font:500 clamp(12px,1.1vw,23px)/1.4 'Microsoft YaHei',sans-serif;overflow:hidden}
 .clear{cursor:none}
+.stage-card{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 0%,#395a85,#101e39 65%,#080e20);font-family:'SimSun',serif}
+.stage-card small{color:#edd8ae;letter-spacing:.32em;font-size:min(1.7vw,3vh);border-bottom:1px solid #edd8ae88;padding:0 1em .8em}
+.stage-card h1{font-size:min(5vw,9vh);letter-spacing:.1em;margin:.6em 0 1.4em}
 .screen{position:relative;width:min(100vw,177.77778vh);aspect-ratio:16/9}
 .screen video{display:block;width:100%;height:100%;object-fit:contain}
-.screen img{position:absolute;left:10.14%;top:36.5%;width:25.18%;aspect-ratio:1;object-fit:cover;object-position:72% 50%;transition:opacity .26s linear;pointer-events:none}
+.screen .rain-portrait{position:absolute;left:10.14%;top:36.5%;width:25.18%;aspect-ratio:1;object-fit:cover;object-position:72% 50%;transition:opacity .26s linear;pointer-events:none}
+.screen .head-swap{position:absolute;left:47.9167%;top:0;width:19.7917%;height:37.037%;object-fit:fill;transition:opacity .15s linear;pointer-events:none}
 .controls,.curtain>div{background:#0b1529e6;backdrop-filter:blur(16px);box-shadow:0 10px 50px #0005;border:1px solid #ffffff45;border-radius:1.3em;padding:1em 1.3em}
 .controls{position:absolute;bottom:max(3vh,42px);display:flex;align-items:center;gap:.6em;max-width:96vw;flex-wrap:wrap;justify-content:center}
 .cue{font-weight:bold;text-align:left;padding-right:1em}.cue small{display:block;color:#b5ccec;font-weight:500}

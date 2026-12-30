@@ -1,9 +1,10 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { inject, ref, onBeforeUnmount } from 'vue'
 import clip from './body.webm'
 import poster from './poster.jpg'
 
 const images = import.meta.glob('./*.png', { eager: true, import: 'default' })
+const volume = inject('volume',1)
 const video = ref(null)
 const round = ref(0)
 const phase = ref('ready')
@@ -43,7 +44,7 @@ onBeforeUnmount(() => {
 <template>
   <section class="guess">
     <div class="screen">
-      <video ref="video" :src="clip" :poster="poster" playsinline preload="auto" @error="phase='error'" />
+      <video ref="video" :volume="volume" :src="clip" :poster="poster" playsinline preload="auto" @error="phase='error'" />
       <div v-if="round" class="picture">
         <img :src="images[`./${round}.in.png`]" :style="{ opacity: fade(2, 5) * (1 - fade(5, 6.4)) }" alt="剪影">
         <img :src="images[`./${round}.ans.png`]" :style="{ opacity: fade(6.55, 7.2) }" alt="正面照">

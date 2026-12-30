@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 const props = defineProps({ trio: Boolean })
 const all = Object.values(props.trio
-  ? import.meta.glob('../../../prompts/interesting games/08/*.{jpg,png}', { eager: true, import: 'default' })
+  ? import.meta.glob('../../../prompts/interesting games/08/*.{jpg,jpeg,png,gif,webp}', { eager: true, import: 'default' })
   : import.meta.glob('./assets/*.jpg', { eager: true, import: 'default' }))
 const cards = ref([])
 const viewer = ref(null)

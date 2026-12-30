@@ -1,10 +1,12 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { inject, ref, onBeforeUnmount } from 'vue'
 import clip1 from './clip1.webm'
 import clip2 from './clip2.webm'
 import clip3 from './clip3.webm'
 import clip4 from './clip4.webm'
 import clip5 from './clip5.webm'
+
+const volume = inject('volume',1)
 
 // 每段的暂停点相对裁剪后的起点，单位为秒。
 const clips = [clip1, clip2, clip3, clip4, clip5]
@@ -58,7 +60,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="story">
-    <video ref="player" v-show="!['ready', 'error'].includes(stage)" playsinline
+      <video ref="player" :volume="volume" v-show="!['ready', 'error'].includes(stage)" playsinline
       @play="paused = false; monitor()" @pause="paused = true" @timeupdate="checkStop"
       @ended="stage = 'ended'" @error="stage = 'error'" />
     <div class="controls">

@@ -51,6 +51,7 @@ function busFor(mode) {
 }
 function disconnect(bus) {
   clearTimeout(bus.cleanup)
+  try{ bus.stop?.() }catch{}
   bus.out.disconnect()
   buses.delete(bus)
 }
@@ -75,7 +76,7 @@ function note(bus, pitch, at, strength) {
     string.stop(at+life)
   }
 }
-// Short bursts of fluorescent ballast noise followed by a falling power chime.
+// Short bursts of fluorescent ballast noise, a falling power chime, and sustained low mains hum while staying on the outage line.
 function outage(bus,at){
   for(const [delay,duration] of [[0,.08],[.13,.036],[.32,.15],[.52,.05]]){
     const noise=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain()
@@ -92,6 +93,13 @@ function outage(bus,at){
     gain.gain.setValueAtTime(0,t).linearRampToValueAtTime(delay?.145:.044,t+.008).exponentialRampToValueAtTime(.0001,t+len)
     osc.connect(gain).connect(bus.input);osc.start(t);osc.stop(t+len)
   }
+  const hum=ctx.createOscillator(), lpf=ctx.createBiquadFilter(), hgain=ctx.createGain()
+  hum.type='sawtooth'; hum.frequency.value=60
+  lpf.type='lowpass'; lpf.frequency.value=240
+  hgain.gain.setValueAtTime(0,at+.9).linearRampToValueAtTime(.032,at+1.3)
+  hum.connect(lpf).connect(hgain).connect(bus.input)
+  hum.start(at+.9)
+  bus.stop=()=>hum.stop()
 }
 function schedule() {
   const bus = current

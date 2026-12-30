@@ -5,6 +5,24 @@ const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
 
+test('新节目舞台和已演队列可保存恢复',async t=>{
+  const {library,newSlot,finishShow}=await import('../src/story/flow.mjs')
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'class15-'))
+  t.after(()=>fs.rmSync(dir,{recursive:true}))
+  const store=storage(dir),db=library(null)
+  db.active=0
+  db.slots[0]=newSlot()
+  for(const id of ['04','05','06','07','08']){
+    Object.assign(db.slots[0].story,{mode:'stage',id})
+    store.write(db)
+    db.slots[0]=finishShow(store.read().slots[0],id)
+  }
+  store.write(db)
+  assert.deepEqual(store.read().slots[0].played,['04','05','06','07','08'])
+  db.slots[0].played.push('99')
+  assert.throws(()=>store.write(db))
+})
+
 test('20 框固定奖池，读档不重抽，拒绝重复特别奖', async t=>{
   const { initial }=await import('../src/party.mjs')
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'class15-'))

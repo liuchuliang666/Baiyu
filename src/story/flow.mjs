@@ -1,14 +1,38 @@
 import {initial} from '../party.mjs'
 
-export const programs = {'01':'樊同学 · 歌曲联唱','02':'丁同学 · 歌曲表演','03':'小品 · 霸道睿智爱上雨之'}
-export const labels = {intro:'序幕 · 班门口的报幕员',group1:'第一幕 · 空白节目单',group2:'第二幕 · 计划之外',interaction1:'中场互动 Ⅰ',interaction2:'中场互动 Ⅱ',back1:'节目单的背面',back2:'纸会记得',finale:'第三幕 · 最后一页',heart:'第四幕 · 你知道我在哪儿吗',finalChoice:'终幕 · 由观众决定',good:'结局 · 被看见',quiet:'结局 · 有人来过',bad:'结局 · 下一场晚会'}
-export const endings=['good','bad','quiet']
-export const blankStory=()=>({node:'intro',line:0,mode:'scene',step:0,e:0,seen:[],log:[],order:[],loop:0})
+import lineup from '../../electron/programs.json' with {type:'json'}
+
+import {script,points} from './script.js'
+
+export const programs = Object.fromEntries(lineup.map(p=>[p.id,p.name+(p.title??'')]))
+export function menu(slot){
+  const remaining=lineup.filter(p=>!slot.played.includes(p.id))
+  const group=remaining.some(p=>p.group===1)?1:2
+  return {group,items:remaining.filter(p=>p.group===group)}
+}
+export const labels = {intro:'序幕 · 班门口的报幕员',group1:'第一组 · 纸的正面',interaction1:'中场互动 Ⅰ',back1:'昨天的事',interaction2:'中场互动 Ⅱ',back2:'合照之后',group2:'第二组 · 纸的背面',interaction3:'中场互动 Ⅲ',back3:'十秒视频',finale:'第三幕 · 结束语',heart:'第四幕 · 记住我吗',finalChoice:'终幕 · 由观众决定',good:'结局 · 被看见',normal:'结局 · 仍在门口',bad:'结局 · 无人看见',quiet:'结局 · 有人来过'}
+export const endings=['good','normal','bad','quiet']
+export const loopEndings=['bad','normal']
+export const blankStory=()=>({node:'intro',line:0,mode:'scene',step:0,e:0,answers:{},seen:[],log:[],order:[],loop:0})
 export function newSlot(party=initial()) {
   return {story:blankStory(),party,played:[],marks:Array(6).fill(null),updated:Date.now()}
 }
 export function library(raw) {
-  if(raw?.version===3) return raw
+  if(raw?.version===3){
+    // 旧版按节目加分，不能换算为新问答。保留演出、书签、奖池与旧对白记录。
+    for(const slot of raw.slots){
+      if(!slot)continue
+      for(const s of [slot.story,...slot.marks.map(m=>m?.story),...(slot.trail??[]).map(t=>t.page)]){
+        if(!s || s.answers)continue
+        s.answers={};s.e=0;s.seen=[]
+        if(s.mode!=='stage' && !endings.includes(s.node) && s.node!=='intro'){
+          s.node=resume(slot,s);s.line=0
+        }
+        s.line=Math.min(s.line,(script[s.node]?.length??1)-1)
+      }
+    }
+    return raw
+  }
   const slots=Array(6).fill(null)
   if(raw?.version===2 || raw?.current || raw?.done?.length){
     slots[0]=newSlot(initial(raw))
@@ -19,55 +43,77 @@ export function library(raw) {
 export function label(s){
   if(s.mode==='games') return '中场互动 · 小游戏'
   if(s.mode==='stage') return programs[s.id]+' · '+(s.step+1)
+  if(s.node==='recall')return '重新相遇 · 回忆'
   return labels[s.node] || programs[s.node.slice(-2)] || (s.node.startsWith('heart')?'心结对话':'中场互动')
 }
 export const goto=(s,node)=>({...s,node,line:0,step:0,time:0,mode:'scene'})
-export function credit(s,key){
-  return s.seen.includes(key)?s:{...s,e:s.e+1,seen:[...s.seen,key]}
+function answer(s,i){
+  const answers={...s.answers,[s.node]:i}
+  const e=Object.entries(answers).reduce((sum,[key,index])=>sum+points[key][index],0)
+  return {...s,answers,e}
 }
 export function finishShow(slot,id){
   const played=[...new Set([...slot.played,id])]
-  return {...slot,played,story:goto({...slot.story,order:[...new Set([...slot.story.order,id])]},'after'+id)}
+  const story={...slot.story,order:[...new Set([...slot.story.order,id])]}
+  return {...slot,played,story:goto(story,'after'+id)}
 }
 export function restore(slot,story){
   // A bookmark can rewind dialogue, never a real performance or prize.
   if(story.mode==='stage' && slot.played.includes(story.id)) return finishShow({...slot,story},story.id)
+  if(story.mode==='scene' && story.node.startsWith('group'))return {...slot,story:goto(story,resume(slot,story))}
   return {...slot,story}
 }
-export function outcome(e,i){return i===1 || e<3?'bad':'good'}
+export const thresholds={normal:4,good:7}
+export const outcome=e=>e>=thresholds.good?'good':e>=thresholds.normal?'normal':'bad'
 export function nextGroup(slot){
-  if(slot.played.length===Object.keys(programs).length) return 'finale'
-  return slot.played.length?'group2':'group1'
+  const {group,items}=menu(slot)
+  return items.length?'group'+group:'finale'
+}
+function resume(slot,s){
+  // 按实际演完的节目数触发；回溯对白不会让演过的节目重新上台。
+  const count=group=>lineup.filter(p=>p.group===group && slot.played.includes(p.id)).length
+  const first=count(1)
+  const progress=first===4?first+count(2):first
+  const due=[1,2,3].find(k=>progress>=2*k && !s.seen.includes('back'+k))
+  return due?'interaction'+due:nextGroup(slot)
 }
 export function route(slot,i){
   let s=slot.story
   const n=s.node, letter='ABC'[i], id=n.slice(-2)
   const move=node=>({...slot,story:goto(s,node)})
-  if(n==='intro') return move(nextGroup(slot))
+  if(n==='intro'||n==='recall') return move(resume(slot,s))
   if(n==='group1'||n==='group2') {
-    const pick=Object.keys(programs).filter(k=>!slot.played.includes(k))[i]
-    return move(pick?'before'+pick:'finale')
+    const {items}=menu(slot)
+    if(!items.length)return move(resume(slot,s))
+    if(i===items.length)return move('quiet')
+    return items[i]?move('before'+items[i].id):slot
   }
   if(n.startsWith('before')){
     if(slot.played.includes(id)) return finishShow(slot,id)
     return {...slot,story:{...s,mode:'stage',id,step:0}}
   }
-  if(n.startsWith('after')){
-    const k=slot.played.length
-    s=credit(s,'show'+id)
-    return move(k<3?'interaction'+k:'finale')
+  if(n.startsWith('after'))return move(resume(slot,s))
+  if(points[n]){
+    if(!letter)return slot
+    s=answer(s,i)
   }
   if(n.startsWith('interaction')) return move('react'+n.at(-1)+letter)
-  if(n.startsWith('react')) return {...slot,story:{...goto(s,'back'+n[5]),mode:'games'}}
-  if(n.startsWith('back')){s=credit(s,n);return move(nextGroup(slot))}
+  if(n.startsWith('react')){
+    const back='back'+n[5]
+    if(s.loop>0 && slot.played.length===lineup.length){
+      s={...s,seen:[...s.seen,back]}
+      return move(resume(slot,s))
+    }
+    return {...slot,story:{...goto(s,back),mode:'games'}}
+  }
+  if(n.startsWith('back')){
+    if(!s.seen.includes(n))s={...s,seen:[...s.seen,n]}
+    return move(resume(slot,s))
+  }
   if(n==='finale') return move('heart')
   if(n==='heart') return move('heart'+letter)
-  if(n.startsWith('heart')){s=credit(s,'heart');return move('finalChoice')}
-  if(n==='finalChoice'){
-    const result=outcome(s.e,i)
-    if(result==='good') s=credit(s,'good')
-    return move(result)
-  }
-  if(n==='bad') return {...slot,story:{...blankStory(),loop:s.loop+1,e:s.e,seen:s.seen}}
+  if(n.startsWith('heart'))return move('finalChoice')
+  if(n==='finalChoice')return move(outcome(s.e))
+  if(loopEndings.includes(n)) return {...slot,story:{...blankStory(),node:'recall',loop:s.loop+1}}
   return slot
 }
