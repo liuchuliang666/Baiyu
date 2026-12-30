@@ -1,19 +1,40 @@
 <script setup>
-import {ref,onMounted,onBeforeUnmount} from 'vue'
+import {ref,onMounted,onBeforeUnmount,onUpdated} from 'vue'
 import {roster,cards,greeting} from './credits.mjs'
 const props=defineProps({kind:String,name:String,retry:Boolean})
 const emit=defineEmits(['finish'])
 const page=ref(0)
 const title=`已达成 ${props.kind}结局`
 const count=ref(0),phase=ref('card'),roll=ref(null)
-let timer
+const fast=ref(false),root=ref(null)
+const speed=()=>fast.value?4:1
+onUpdated(()=>{
+  for(const animation of root.value.getAnimations({subtree:true})){
+    if(animation.playState==='running' && animation.playbackRate!==speed())animation.updatePlaybackRate(speed())
+  }
+})
+let timer,remaining,started,callback
+function wait(fn,delay){
+  callback=fn
+  remaining=delay
+  started=performance.now()
+  timer=setTimeout(fn,delay/speed())
+}
+function toggle(){
+  const left=remaining-(performance.now()-started)*speed()
+  fast.value=!fast.value
+  if(phase.value==='card'){
+    clearTimeout(timer)
+    wait(callback,Math.max(0,left))
+  }
+}
 function type(){
   count.value++
   if(count.value<title.length+props.name.length){
-    timer=setTimeout(type,count.value===title.length?650:175)
-  }else timer=setTimeout(()=>phase.value='fade',2600)
+    wait(type,count.value===title.length?650:175)
+  }else wait(()=>phase.value='fade',2600)
 }
-onMounted(()=>{timer=setTimeout(type,450)})
+onMounted(()=>wait(type,450))
 onBeforeUnmount(()=>clearTimeout(timer))
 function start(){
   phase.value='roll'
@@ -24,7 +45,7 @@ function start(){
 }
 </script>
 <template>
-  <section class="credits">
+  <section class="credits" ref="root">
     <div v-if="phase==='card'||phase==='fade'" class="card" :class="{fade:phase==='fade'}" @animationend="start">
       <small>{{title.slice(0,count)}}</small>
       <div>{{name.slice(0,Math.max(0,count-title.length))}}</div>
@@ -37,6 +58,7 @@ function start(){
       @animationend="++page===cards.length && (phase='greeting')">{{cards[page]}}</div>
     <div v-if="phase==='greeting'" class="greeting" @animationend="emit('finish')">{{greeting}}</div>
     <button v-if="retry" @click="emit('finish')">重试</button>
+    <button v-else class="speed" :aria-pressed="fast" @click="toggle">{{fast?'恢复原速':'快进 ×4'}}</button>
   </section>
 </template>
 <style scoped>
@@ -52,6 +74,9 @@ p{margin:.25em 0;min-height:1em}.heading{font-size:1.36em;color:#dfc9a5;letter-s
 @keyframes message{0%,100%{opacity:0}15%,85%{opacity:1}}
 .greeting{font-size:min(4vw,7vh);letter-spacing:.08em;animation:wish 5s both}
 button{position:absolute;color:#183661;padding:1em 2em}
+.credits{cursor:auto}
+.credits .speed{bottom:3vh;right:3vw;min-height:48px;padding:.65em 1.3em;font:600 clamp(16px,1.4vw,30px) 'Microsoft YaHei',sans-serif;background:#131313ed;color:#eee;border-color:#777}
+.credits .speed[aria-pressed=true],.credits .speed:hover{color:#17120c;background:#dfc9a5}
 @keyframes leave{to{opacity:0}}
 @keyframes wish{0%,100%{opacity:0}25%,75%{opacity:1}}
 </style>

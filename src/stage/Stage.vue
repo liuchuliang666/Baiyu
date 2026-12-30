@@ -53,9 +53,10 @@ const scenes=parseCaptions(script)
 const tracks=Object.values(import.meta.glob('../../prompts/programs/03/bgm/*.mp3',{eager:true,import:'default'}))
 const playlist=props.id==='03'?Array.from(shows['03'].cues,drawBag(tracks)):[]
 const music=ref(null),musicBlocked=ref(false)
+const musicReady=ref(false)
 async function playMusic(){
   const el=music.value
-  if(!el)return
+  if(!el || !musicReady.value)return
   musicBlocked.value=false
   try{await el.play()}catch(error){
     if(el===music.value && error.name!=='AbortError')musicBlocked.value=true
@@ -92,7 +93,7 @@ function clock(seconds) {
 function reveal() {
   clearTimeout(timer)
   visible.value = true
-  if (!show.value.clips || !paused.value) timer = setTimeout(() => { visible.value = false }, 3000)
+  if (!lines.value && (!show.value.clips || !paused.value)) timer = setTimeout(() => { visible.value = false }, 3000)
 }
 watch(() => [props.id, props.step], () => {
   current.value = duration.value = start.value
@@ -145,7 +146,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="live-stage" :class="{clear:!visible && !confirm}" @mousemove="reveal" @click="reveal">
+  <section class="live-stage" :class="{skit:!!lines,clear:!visible && !confirm}" @mousemove="reveal" @click="reveal">
     <audio v-if="playlist[step]" :key="step" ref="music" :src="playlist[step]" :volume="volume * .45" loop />
     <div v-if="show.clips" class="screen">
       <video ref="player" :volume="volume" :loop="!!show.loop" :key="`${id}-${step}`" :src="show.clips[step]" preload="auto" playsinline
@@ -170,7 +171,8 @@ onBeforeUnmount(() => {
       <div class="cue"><small>{{show.name}}　/　{{step+1}} · {{show.cues.length}}</small>{{show.cues[step]}}</div>
       <button v-if="show.cues.length>1" :disabled="step===0" @click="move(-1)">上一{{player?'首':'场'}}</button>
       <template v-if="lines">
-        <button v-if="musicBlocked" @click="playMusic">重试配乐</button>
+        <button v-if="!musicReady" class="accent ready" @click="musicReady=true; playMusic()">准备好了，播放配乐</button>
+        <button v-else-if="musicBlocked" @click="playMusic">重试配乐</button>
         <button :disabled="!step && !index" @click="advance(-1)">上一句</button>
         <span>{{index+1}} / {{lines.length}}</span>
         <button class="accent" @click="advance(1)">{{atEnd?'谢幕':index===lines.length-1?'换场':'下一句'}}</button>
@@ -203,7 +205,13 @@ onBeforeUnmount(() => {
 .captions{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(transparent,#060910df 20%,#060910fa);padding:5vh 5vw max(6vh,46px);font-size:calc(min(2vw,3.55vh) * var(--reading));font-weight:700;line-height:1.35;text-align:center;text-shadow:0 2px 5px #000;color:white;cursor:pointer}
 .clear .captions{cursor:none}
 .captions strong{display:block;color:#ffdf92;font-size:.8em;margin-bottom:.2em}
-.captions+.controls{top:2vh;bottom:auto}
+.live-stage.skit{display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:max(5vh,46px)}
+.skit .captions{position:relative;padding-bottom:2vh}
+.skit .controls{position:relative;bottom:auto;padding:.6em .9em;font-size:clamp(15px,1.25vw,26px);gap:.5em}
+.skit .controls button{min-height:48px}
+.skit .controls .ready{background:#ffdf92}
+.skit .cue{font-size:.85em}
+@media(max-width:1250px){.skit .cue small{display:none}.skit .controls button{padding:.5em .7em}}
 .stage-card{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 0%,#395a85,#101e39 65%,#080e20);font-family:'SimSun',serif}
 .stage-card small{color:#edd8ae;letter-spacing:.32em;font-size:min(1.7vw,3vh);border-bottom:1px solid #edd8ae88;padding:0 1em .8em}
 .stage-card h1{font-size:min(5vw,9vh);letter-spacing:.1em;margin:.6em 0 1.4em}

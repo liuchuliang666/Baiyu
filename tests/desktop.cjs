@@ -35,7 +35,7 @@ async function run() {
   await p.waitForFunction(()=>document.querySelector('.screen img').style.opacity==='1')
   await p.waitForFunction(()=>document.querySelector('video')?.currentTime>20.3)
   await p.keyboard.press('Control+s')
-  await p.getByRole('status').waitFor()
+  await p.getByRole('status').filter({hasText:'已保存'}).waitFor()
   await p.keyboard.press('F8')
   await p.getByText('进入小游戏').click()
   await p.waitForSelector('.tile')

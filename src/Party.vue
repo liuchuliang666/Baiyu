@@ -10,7 +10,7 @@ import LobbyMusic from './LobbyMusic.vue'
 const pages = import.meta.glob('./games/*/index.vue', { eager: true, import: 'default' })
 const num = n => String(n).padStart(2, '0')
 const page = n => pages[`./games/${num(n)}/index.vue`]
-const props=defineProps({state:Object,persist:Function,busy:Boolean,volume:Number,penguinMode:Boolean,interlude:Boolean})
+const props=defineProps({state:Object,persist:Function,busy:Boolean,volume:Number,penguinMode:Boolean,interlude:Boolean,standalone:Boolean,slotNumber:Number})
 const logo=computed(()=>props.penguinMode?penguin:original)
 const emit=defineEmits(['back','home','load'])
 const state=computed(()=>props.state)
@@ -60,7 +60,7 @@ const replay=ref(false)
       <div class="brand">武钢三中 · 高三十五班</div>
       <div class="tools">
         <button :disabled="busy" @click="emit('home')">返回标题</button>
-        <button :disabled="busy" @click="emit('load')">存档管理</button>
+        <button :disabled="busy" @click="emit('load')">存档管理 · 晚会 0{{slotNumber}}</button>
         <button @click="fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>{{full?'退出全屏':'全屏'}}</button>
       </div>
     </header>
@@ -88,7 +88,7 @@ const replay=ref(false)
     <footer v-if="!state.current">
       <strong>已完成 <em>{{num(state.done.length)}}</em> / {{state.deck.length}}</strong>
       <div class="track"><i v-for="n in state.deck.length" :key="n" :class="{lit:n<=state.done.length}"></i></div>
-      <button class="primary" :disabled="busy" @click="emit('back')">回到剧情</button>
+      <button class="primary" :disabled="busy" @click="emit('back')">{{standalone?'返回首页':'回到剧情'}}</button>
     </footer>
     <dialog ref="modal" @cancel="busy && $event.preventDefault()">
       <template v-if="selected">

@@ -18,7 +18,6 @@ onBeforeUnmount(()=>window.removeEventListener('keydown',escape))
 </template>
 <style scoped>
 .large-video{position:fixed;inset:0;z-index:1000;background:#060b14;color:white;display:grid;align-items:center;overflow:auto}
-.large-video :deep(:is(.story,.film) video){width:100%;height:87vh;max-height:none;object-fit:contain;border-radius:0;background:black}
-.large-video :deep(.film){width:100%;margin:0}
-.large-video :deep(.film:has(strong) video){height:65vh}
+.large-video :deep(.story video){width:100%;height:87vh;max-height:none;object-fit:contain;border-radius:0;background:black}
+.large-video :deep(button:not(.primary)){color:var(--ink)}
 </style>

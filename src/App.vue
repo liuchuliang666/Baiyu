@@ -33,7 +33,9 @@ function saveVolume(){
 const modal=ref(null),panel=ref(''),notice=ref(''),error=ref('')
 const slot=computed(()=>db.value?.slots[db.value.active])
 const story=computed(()=>slot.value?.story)
-const mode=computed(()=>home.value?'title':story.value.mode)
+// 首页小游戏只切换视图，不把剧情位置或返回路径写进存档。
+const standalone=ref(false)
+const mode=computed(()=>home.value?'title':standalone.value?'games':story.value.mode)
 const node=computed(()=>story.value?.node)
 const lines=computed(()=>script[node.value]??[])
 const outro=computed(()=>mode.value==='scene' && closing[node.value])
@@ -53,8 +55,9 @@ const options=computed(()=>{
   return choices[node.value]??[]
 })
 const backdrop=computed(()=>backdropFor(story.value))
-const interlude=computed(()=>mode.value==='games' && ['back1','back2','back3'].includes(node.value))
+const interlude=computed(()=>!standalone.value && mode.value==='games' && ['back1','back2','back3'].includes(node.value))
 const score=computed(()=>{
+  if(rolling.value)return 'credits'
   if(mode.value==='title')return 'title'
   if(interlude.value){
     const {music,current,deck,stage}=slot.value.party
@@ -96,7 +99,7 @@ async function update(value,index=db.value.active,record=false){
 }
 const navigate=value=>update(value,db.value.active,true)
 const changeStory=s=>update({...slot.value,story:s},db.value.active,s.node!==node.value||s.line!==story.value.line||s.mode!==story.value.mode)
-const canUndo=computed(()=>!home.value && !!(slot.value?.trail?.length || (mode.value==='scene' && story.value.line>0) || (mode.value==='stage' && (story.value.step>0 || story.value.caption>0))))
+const canUndo=computed(()=>!home.value && !standalone.value && !!(slot.value?.trail?.length || (mode.value==='scene' && story.value.line>0) || (mode.value==='stage' && (story.value.step>0 || story.value.caption>0))))
 function previous(){
   if(!canUndo.value || busy.value || document.querySelector('dialog[open],.curtain'))return
   auto.value=false;notice.value=''
@@ -110,7 +113,7 @@ function previous(){
 }
 const persist=party=>update({...slot.value,party})
 function close(){modal.value?.close();panel.value=''}
-function title(){if(!busy.value){close();auto.value=false;home.value=true;notice.value=''}}
+function title(){if(!busy.value){close();auto.value=false;home.value=true;standalone.value=false;notice.value=''}}
 function open(name){
   if(busy.value) return
   auto.value=false;panel.value=name
@@ -121,19 +124,25 @@ async function start(games=false,index=db.value.slots.indexOf(null)){
   if(index===-1) return open(games?'newGames':'new')
   if(db.value.slots[index]&&!confirm(`覆盖晚会 ${index+1} 的所有剧情、书签和奖池？此操作不可撤销。`))return
   const value=newSlot()
-  if(games)value.story.mode='games'
-  if(await update(value,index)){close();home.value=false}
+  if(await update(value,index)){close();standalone.value=games;home.value=false}
 }
 async function load(i){
   if(await write({...db.value,active:i})){close();home.value=false;notice.value=''}
 }
 async function enterGames(){
   if(!slot.value) return start(true)
+  if(home.value || standalone.value){
+    close();standalone.value=true;home.value=false;auto.value=false;return
+  }
   const s=story.value
   if(s.mode==='games') return load(db.value.active)
   if(await changeStory({...s,mode:'games',returnMode:s.mode})){close();home.value=false;auto.value=false}
 }
-function back(){const {returnMode,...s}=story.value;return changeStory({...s,mode:returnMode??'scene'})}
+function back(){
+  if(standalone.value)return title()
+  const {returnMode,...s}=story.value
+  return changeStory({...s,mode:returnMode??'scene'})
+}
 async function advance(i,skip=false){
   if(busy.value||panel.value||mode.value!=='scene')return
   const s=story.value, n=node.value
@@ -157,11 +166,11 @@ async function bookmark(i){
 }
 async function rewind(m){
   if(!confirm('回到该段剧情？演出和奖池记录不会回退。'))return
-  if(await update({...restore(slot.value,m.story),trail:[]})){home.value=false;close()}
+  if(await update({...restore(slot.value,m.story),trail:[]})){standalone.value=false;home.value=false;close()}
 }
-async function jump(n){if(await changeStory(goto(story.value,n))){home.value=false;close()}}
+async function jump(n){if(await changeStory(goto(story.value,n))){standalone.value=false;home.value=false;close()}}
 async function show(id){
-  if(await changeStory({...story.value,mode:'stage',id,step:0,time:0,caption:0})){home.value=false;close()}
+  if(await changeStory({...story.value,mode:'stage',id,step:0,time:0,caption:0})){standalone.value=false;home.value=false;close()}
 }
 async function finish(){if(await navigate(finishShow(slot.value,story.value.id)))close()}
 function setting(key,event){return write({...db.value,settings:{...db.value.settings,[key]:Number(event.target.value)}})}
@@ -210,7 +219,7 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
     <Scene v-else-if="mode==='scene'" :dark="dark" :line="lines[outro?Math.min(story.line,outro[1]):story.line]" :node="node" :scene="backdrop" :e="story.e" :options="options" :menu="programme" :speed="db.settings.speed" :auto="auto" :notice="notice"
       @next="advance()" @choose="advance($event)" @skip="advance(undefined,true)" @auto="auto=!auto" @home="title" @save="open('save')" @load="open('load')" @settings="open('settings')" @history="open('history')"/>
     <Stage v-else-if="mode==='stage'" :key="db.active+':'+story.id" :id="story.id" :step="story.step" :time="story.time" :blocked="!!panel" :caption="story.caption" @caption="changeStory({...story,caption:$event})" @time="changeStory({...story,time:$event})" @step="(step,caption=0)=>changeStory({...story,step,time:0,caption})" @finish="finish"/>
-    <Party v-else :key="db.active" :state="slot.party" :interlude="interlude" :penguin-mode="db.settings.penguin" :busy="busy" :volume="volume" :persist="persist" @back="back" @home="title" @load="open('load')"/>
+    <Party v-else :key="db.active" :state="slot.party" :standalone="standalone" :slot-number="db.active+1" :interlude="interlude" :penguin-mode="db.settings.penguin" :busy="busy" :volume="volume" :persist="persist" @back="back" @home="title" @load="open('load')"/>
     <Corner v-if="!dark" v-model:font-scale="fontScale" v-model:volume="volume" @save-volume="saveVolume" :can-undo="canUndo" @previous="previous" :enabled="!!db.settings.penguin" :status="status" @save="manual" @toggle="write({...db,settings:{...db.settings,penguin:!db.settings.penguin}})"/>
     <dialog ref="modal" class="desk" @cancel.prevent="close" @click.self="close">
       <div class="paper">
@@ -225,14 +234,14 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
         <template v-if="['load','new','newGames'].includes(panel)">
           <p>每场晚会独立自动保存。新建晚会将重新分配节目互动和奖池。</p>
           <div class="slots">
-            <button v-for="(v,i) in db.slots" :key="i" :class="{active:i===db.active}" @click="v&&panel==='load'?load(i):start(panel==='newGames',i)">
+            <button v-for="(v,i) in db.slots" :key="i" :class="{active:i===db.active}" @click="v&&panel==='load'?load(i):start(standalone||panel==='newGames',i)">
               <small>晚会 0{{i+1}} {{i===db.active?' · 当前':''}}</small>
               <b>{{v?label(v.story):'＋ 新建晚会'}}</b>
               <small v-if="v">{{panel==='load'?date(v.updated):'覆盖此存档'}} · 互动 {{v.party.done.length}}/{{v.party.deck.length}}</small>
             </button>
           </div>
         </template>
-        <template v-if="slot && (panel==='save'||panel==='load')">
+        <template v-if="slot && (panel==='save'||(panel==='load'&&!standalone))">
           <h3>晚会 0{{db.active+1}} · 剧情书签</h3>
           <p>书签只回溯剧情，不退回已发的奖品或清除演出记录。</p>
           <div class="slots">

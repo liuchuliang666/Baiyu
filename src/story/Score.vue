@@ -16,7 +16,7 @@ const melody = [
   [[0,66],[1.5,74],[3,78],[5,76]], [[1,73],[4,71]], [[0,74],[2,71],[3.5,69]], [[1,66],[4,64]],
   [[.5,67],[2,74],[4,71]], [[0,69],[2,67],[4,73]], [[0,74],[3.5,69]], [[1,64],[3,62]]
 ]
-const beat = { title:.46, story:.54, quiet:.63, good:.39, prelude:.45, waltz:.245, rag:.26, bells:.225 }
+const beat = { credits:.42, title:.46, story:.54, quiet:.63, good:.39, prelude:.45, waltz:.245, rag:.26, bells:.225 }
 const dynamics = {prelude:.55, story:.77, waltz:.78, rag:.83, bells:.76, good:1.08}
 let ctx, master, wave, impulse, current, timer
 const buses = new Set()
