@@ -3,6 +3,7 @@ import {onMounted,onUnmounted,shallowRef} from 'vue'
 defineProps({enabled:Boolean,status:String,canUndo:Boolean})
 defineEmits(['toggle','save','previous','save-volume'])
 const volume=defineModel('volume',{type:Number,required:true})
+const fontScale=defineModel('fontScale',{type:Number,required:true})
 const target=shallowRef(document.body)
 // A modal dialog makes its siblings inert, regardless of z-index.
 const observer=new MutationObserver(()=>{
@@ -15,6 +16,10 @@ onUnmounted(()=>observer.disconnect())
   <Teleport :to="target">
     <div class="corner" @click.stop @keydown.stop>
       <span v-if="status" role="status">{{status}}</span>
+      <details class="size">
+        <summary>字号 {{fontScale.toFixed(1)}}×</summary>
+        <label>小<input type="range" aria-label="显示字号" min="1" max="2.4" step="0.1" v-model.number="fontScale" @change="$emit('save-volume')">大</label>
+      </details>
       <div class="volume" title="总音量">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path v-if="volume" d="M15 8q4 4 0 8M18 5q7 7 0 14"/><path v-else d="m16 9 6 6m0-6-6 6"/></svg>
         <input type="range" aria-label="总音量" :aria-valuetext="`${Math.round(volume*100)}%`" min="0" max="1" step="0.01" v-model.number="volume" @change="$emit('save-volume')">
@@ -27,6 +32,10 @@ onUnmounted(()=>observer.disconnect())
   </Teleport>
 </template>
 <style scoped>
+.size{position:relative;color:white;font:600 12px Arial,sans-serif;white-space:nowrap}
+.size summary{list-style:none;cursor:pointer;padding:5px 7px}
+.corner .size label{position:absolute;bottom:130%;left:0;display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;border-radius:12px;background:#122641f5;box-shadow:0 3px 14px #10284935}
+.corner .size input{width:180px;margin:0;accent-color:#49ddc4;cursor:pointer}
 .corner{position:fixed;inset:auto 10px 7px auto;z-index:2147483647;display:flex;align-items:center;gap:3px;background:#122641dc;border-radius:18px;padding:2px 5px;box-shadow:0 1px 7px #10284940;cursor:auto}
 .corner button,.corner span{display:flex;align-items:center;gap:6px;font:600 12px/1.2 Arial,sans-serif;letter-spacing:0;color:white;background:none;border:0;padding:5px;box-shadow:none;margin:0;transform:none;min-width:0;height:auto}
 .corner span{position:absolute;bottom:110%;right:0;background:#122641ed;border-radius:6px;white-space:nowrap}

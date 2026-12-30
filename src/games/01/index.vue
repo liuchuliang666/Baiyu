@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { drawBag } from '../../party.mjs'
 
 const scenes = [
   '你的数学老师上课批评同学赶作业，强调要听讲，并将答案抄到大屏上。',
@@ -7,16 +8,12 @@ const scenes = [
   '你的数学老师一边发数学卷子，一边强调其他科目的重要性。',
   '你的化学老师走到台下，挑了几位“幸运儿”拍他们的肩膀，振振有词。',
   '你的化学老师非常高兴，一边说“我要把你的头踩爆”一边做动作。',
-  '你的英语老师在报听写，突然发现台下某张姓同学有小动作，人赃并获。'
+  '你的英语老师在报听写，突然发现台下某张姓同学有小动作，人赃并获。',
+  '你的生物老师刚开始上课，他需要在调试扩音器的同时叫醒同学。'
 ]
 const current = ref('')
-let remaining = []
-function draw() {
-  if (!remaining.length) remaining = [...scenes]
-  const options = remaining.filter(scene => scene !== current.value)
-  current.value = options[Math.floor(Math.random() * options.length)]
-  remaining.splice(remaining.indexOf(current.value), 1)
-}
+const nextScene = drawBag(scenes)
+function draw() { current.value = nextScene() }
 </script>
 
 <template>

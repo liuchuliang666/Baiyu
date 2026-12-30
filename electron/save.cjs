@@ -16,11 +16,12 @@ function valid(s) {
         story(slot.story) && Array.isArray(slot.marks) && slot.marks.length===6 &&
         slot.marks.every(m=>m===null || story(m?.story))))
   }
-  const id = n => Number.isInteger(n) && n >= 1 && n <= (s.version===1?30:20)
+  const id = n => Number.isInteger(n) && n >= 1 && n <= (s.version===1?30:s.deck.length)
   if (s?.version===2) {
-    if (!Array.isArray(s.deck) || s.deck.length!==20 || !s.deck.every(n=>[1,2,4,5,6,7,8,9].includes(n)) ||
-        !Array.isArray(s.awards) || s.awards.length!==20 || !s.awards.every(Number.isInteger) ||
-        ![[1,1,2,7,9],[1,1,1,6,11]].some(pool=>pool.every((count,i)=>s.awards.filter(n=>n===i).length===count)) ||
+    const pools=s.deck?.length===30?[[1,1,3,8,12,5]]:[[1,1,2,7,9],[1,1,1,6,11]]
+    if (!Array.isArray(s.deck) || ![20,30].includes(s.deck.length) || !s.deck.every(n=>[1,2,4,5,6,7,8,9].includes(n)) ||
+        !Array.isArray(s.awards) || s.awards.length!==s.deck.length || !s.awards.every(Number.isInteger) ||
+        !pools.some(pool=>pool.every((count,i)=>s.awards.filter(n=>n===i).length===count)) ||
         !['play','wheel','result'].includes(s.stage) || (!s.current && s.stage!=='play')) return false
   } else if(s?.version!==1) return false
   return Array.isArray(s.done) && s.done.every(id) &&

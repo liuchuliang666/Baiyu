@@ -14,6 +14,10 @@ test('两组各四场，穷举组内顺序；每两场互动，任何节目单�
     const {group,items}=menu(slot)
     assert.equal(group,k<4?1:2)
     assert.equal(slot.story.node,'group'+group)
+    if(group===2){
+      assert.equal(slot.story.line,k===4?0:script.group2.length-1)
+      assert.equal(restore(slot,slot.story).story.line,slot.story.line)
+    }
     assert.deepEqual(items.map(p=>p.id),groups[group-1].filter(id=>!slot.played.includes(id)))
     assert.equal(route(slot,items.length).story.node,'quiet')
     items.forEach(({id},i)=>{
@@ -42,11 +46,32 @@ test('两组各四场，穷举组内顺序；每两场互动，任何节目单�
   assert.equal(paths,576)
 })
 
-test('五题全部 243 种答案按三档累计值判定，坏/中结局可轮回重答',async()=>{
+test('开场、演出、回忆和结局均使用对应 CG，所有场景文件存在',async()=>{
+  const {script}=await dialogue
+  const {backdropFor}=await import('../src/story/scenes.mjs')
+  const frames=new Set()
+  for(const [node,lines] of Object.entries(script)){
+    lines.forEach((_,line)=>frames.add(backdropFor({node,line})))
+  }
+  for(const name of frames)assert.ok(require('node:fs').existsSync(`src/art/${name}.webp`),name)
+  for(const id of [1917,1918,1920,1921,1922,1923,1924,1925,1926,1927])assert.ok(frames.has(String(id)),String(id))
+  assert.equal(backdropFor({node:'intro',line:0}),'1927')
+  for(const [node,image] of [['bad','1926'],['normal','1922']]){
+    const system=script[node].findIndex(([speaker])=>speaker==='系统')
+    assert.equal(backdropFor({node,line:system-1}),image)
+  }
+  assert.equal(backdropFor({node:'good',line:script.good.findIndex(([,t])=>t.includes('袖口'))}),'1924')
+  assert.equal(backdropFor({node:'quiet',line:script.quiet.length-1}),'1923')
+})
+
+test('五题全部 243 种答案按三档累计值判定，只有坏结局轮回重答',async()=>{
   const {newSlot,route,programs,outcome}=await flow
   const {script,choices,points}=await dialogue
   const expected=e=>e>=7?'good':e>=4?'normal':'bad'
-  for(const startNode of ['bad','normal']){
+  for(const node of ['normal','quiet','good']){
+    const s=newSlot();s.story.node=node;assert.equal(route(s),s)
+  }
+  for(const startNode of ['bad']){
     const slot=newSlot();slot.played=Object.keys(programs);slot.story.node=startNode
     slot.story.e=5;slot.story.answers={interaction1:1}
     const recall=route(slot)

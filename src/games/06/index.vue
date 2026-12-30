@@ -1,16 +1,14 @@
 <script setup>
 import {ref, computed, inject} from 'vue'
 import clips from './clips'
+import { drawBag } from '../../party.mjs'
 const volume=inject('volume',1)
 const index=ref(-1), ended=ref(false), shown=ref(false), error=ref(false), extra=ref(false)
 const clip=computed(()=>clips[index.value])
-let remaining=[]
+const nextClip=drawBag(clips.keys())
 function next(){
   ended.value=shown.value=error.value=extra.value=false
-  if(!remaining.length) remaining=clips.map((_,i)=>i)
-  const choices=remaining.length>1?remaining.filter(i=>i!==index.value):remaining
-  index.value=choices[Math.floor(Math.random()*choices.length)]
-  remaining=remaining.filter(i=>i!==index.value)
+  index.value=nextClip()
 }
 </script>
 <template>

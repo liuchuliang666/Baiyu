@@ -12,7 +12,9 @@ export function menu(slot){
 }
 export const labels = {intro:'序幕 · 班门口的报幕员',group1:'第一组 · 纸的正面',interaction1:'中场互动 Ⅰ',back1:'昨天的事',interaction2:'中场互动 Ⅱ',back2:'合照之后',group2:'第二组 · 纸的背面',interaction3:'中场互动 Ⅲ',back3:'十秒视频',finale:'第三幕 · 结束语',heart:'第四幕 · 记住我吗',finalChoice:'终幕 · 由观众决定',good:'结局 · 被看见',normal:'结局 · 仍在门口',bad:'结局 · 无人看见',quiet:'结局 · 有人来过'}
 export const endings=['good','normal','bad','quiet']
-export const loopEndings=['bad','normal']
+export const loopEndings=['bad']
+// 首句黑屏对白、末句（不含旧版 LOOP / END 按钮文案）、结局类别。
+export const closing={bad:[7,9,'坏'],normal:[7,8,'普通'],good:[21,23,'好'],quiet:[9,9,'提前离场']}
 export const blankStory=()=>({node:'intro',line:0,mode:'scene',step:0,e:0,answers:{},seen:[],log:[],order:[],loop:0})
 export function newSlot(party=initial()) {
   return {story:blankStory(),party,played:[],marks:Array(6).fill(null),updated:Date.now()}
@@ -21,7 +23,8 @@ export function library(raw) {
   if(raw?.version===3){
     // 旧版按节目加分，不能换算为新问答。保留演出、书签、奖池与旧对白记录。
     for(const slot of raw.slots){
-      if(!slot)continue
+       if(!slot)continue
+      slot.party=initial(slot.party)
       for(const s of [slot.story,...slot.marks.map(m=>m?.story),...(slot.trail??[]).map(t=>t.page)]){
         if(!s || s.answers)continue
         s.answers={};s.e=0;s.seen=[]
@@ -60,7 +63,10 @@ export function finishShow(slot,id){
 export function restore(slot,story){
   // A bookmark can rewind dialogue, never a real performance or prize.
   if(story.mode==='stage' && slot.played.includes(story.id)) return finishShow({...slot,story},story.id)
-  if(story.mode==='scene' && story.node.startsWith('group'))return {...slot,story:goto(story,resume(slot,story))}
+  if(story.mode==='scene' && story.node.startsWith('group')){
+    const node=resume(slot,story)
+    if(node!==story.node)return {...slot,story:goto(story,node)}
+  }
   return {...slot,story}
 }
 export const thresholds={normal:4,good:7}
@@ -80,7 +86,12 @@ function resume(slot,s){
 export function route(slot,i){
   let s=slot.story
   const n=s.node, letter='ABC'[i], id=n.slice(-2)
-  const move=node=>({...slot,story:goto(s,node)})
+  function move(node){
+    const story=goto(s,node)
+    // 翻到背面时才读循环伏笔；后续选节目直接回到最后一句。
+    if(node==='group2' && lineup.some(p=>p.group===2 && slot.played.includes(p.id)))story.line=script.group2.length-1
+    return {...slot,story}
+  }
   if(n==='intro'||n==='recall') return move(resume(slot,s))
   if(n==='group1'||n==='group2') {
     const {items}=menu(slot)
@@ -90,7 +101,7 @@ export function route(slot,i){
   }
   if(n.startsWith('before')){
     if(slot.played.includes(id)) return finishShow(slot,id)
-    return {...slot,story:{...s,mode:'stage',id,step:0}}
+    return {...slot,story:{...s,mode:'stage',id,step:0,caption:0}}
   }
   if(n.startsWith('after'))return move(resume(slot,s))
   if(points[n]){

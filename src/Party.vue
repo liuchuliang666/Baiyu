@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, nextTick } from 'vue'
 import Wheel from './Wheel.vue'
-import { games } from './party.mjs'
+import { games, selectGame, enterWheel } from './party.mjs'
 import clips from './games/06/clips'
 import original from '../assets/zgd_logo.png'
 import penguin from '../assets/penguin-horn.png'
@@ -66,10 +66,10 @@ const replay=ref(false)
     </header>
     <template v-if="!state.current">
       <section class="title">
-        <h1>{{state.done.length === 20 ? '全部完成，元旦快乐！' : '元旦联欢趣味小游戏'}}</h1>
+        <h1>{{state.done.length === state.deck.length ? '全部完成，元旦快乐！' : '元旦联欢趣味小游戏'}}</h1>
       </section>
       <section class="grid">
-        <button v-for="n in 20" :key="n" class="tile" :aria-label="`${n}号`" :disabled="state.done.includes(n)" @click="choose(n,$event)">
+        <button v-for="n in state.deck.length" :key="n" class="tile" :aria-label="`${n}号`" :disabled="state.done.includes(n)" @click="choose(n,$event)">
           <img :src="logo" draggable="false" alt="">
           <b>{{state.done.includes(n)?'✓ ':''}}{{n}}</b>
         </button>
@@ -81,13 +81,13 @@ const replay=ref(false)
         <h2><em>{{num(state.current)}} · </em>{{games[game][0]}}</h2>
         <p class="hint">{{replay?'再来一次吧！ · ':''}}{{games[game][1]}}</p>
         <div class="playarea"><component :is="page(game)" /></div>
-        <div class="actions" v-if="replay"><button @click="replay=false">返回抽奖结果</button></div>
-        <div class="actions" v-else><button :disabled="busy" @click="commit({...state,current:null})">返回重选</button><button class="primary" :disabled="busy" @click="commit({...state,stage:'wheel'})">完成，去抽奖</button></div>
+        <div class="actions" v-if="replay"><button @click="replay=false">返回转盘结果</button></div>
+        <div class="actions" v-else><button :disabled="busy" @click="commit({...state,current:null})">返回重选</button><button class="primary" :disabled="busy" @click="commit(enterWheel(state))">完成，去转盘</button></div>
       </template>
     </section>
     <footer v-if="!state.current">
-      <strong>已完成 <em>{{num(state.done.length)}}</em> / 20</strong>
-      <div class="track"><i v-for="n in 20" :key="n" :class="{lit:n<=state.done.length}"></i></div>
+      <strong>已完成 <em>{{num(state.done.length)}}</em> / {{state.deck.length}}</strong>
+      <div class="track"><i v-for="n in state.deck.length" :key="n" :class="{lit:n<=state.done.length}"></i></div>
       <button class="primary" :disabled="busy" @click="emit('back')">回到剧情</button>
     </footer>
     <dialog ref="modal" @cancel="busy && $event.preventDefault()">
@@ -97,7 +97,7 @@ const replay=ref(false)
       </template>
       <div class="actions">
         <button autofocus :disabled="busy" @click="modal.close()">再想想</button>
-        <button class="primary" :disabled="busy" @click="commit({...state,current:selected})">选它！</button>
+        <button class="primary" :disabled="busy" @click="commit(selectGame(state,selected,penguinMode,clips.length>0))">选它！</button>
       </div>
     </dialog>
   </main>

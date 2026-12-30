@@ -5,11 +5,13 @@ import clip2 from './clip2.webm'
 import clip3 from './clip3.webm'
 import clip4 from './clip4.webm'
 import clip5 from './clip5.webm'
+import { drawBag } from '../../party.mjs'
 
 const volume = inject('volume',1)
 
 // 每段的暂停点相对裁剪后的起点，单位为秒。
 const clips = [clip1, clip2, clip3, clip4, clip5]
+const nextClip = drawBag(clips.keys())
 const stops = [8, 5, 13, 15, 17]
 const player = ref(null)
 const stage = ref('ready')
@@ -37,8 +39,7 @@ async function play() {
   }
 }
 function draw() {
-  const choices = clips.map((_, i) => i).filter(i => i !== index)
-  index = choices[Math.floor(Math.random() * choices.length)]
+  index = nextClip()
   player.value.src = clips[index]
   stage.value = 'question'
   play()

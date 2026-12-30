@@ -1,6 +1,9 @@
 <script setup>
 import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Backdrop from './Backdrop.vue'
+import script from '../../prompts/programs/03/story.md?raw'
+import {parseCaptions} from './captions.mjs'
+import {drawBag} from '../party.mjs'
 import {programs} from '../story/flow.mjs'
 import first from '../../prompts/programs/01/fjc.mp4'
 import second from '../../prompts/programs/01/fjc2.mp4'
@@ -11,10 +14,11 @@ import hxrHead from '../../prompts/programs/04/hxr_head.png'
 import winter from '../../prompts/programs/05/winter.mp4'
 import lemonade from '../../prompts/programs/06/lemonade.mp4'
 import shinjuku from '../../prompts/programs/07/shinjuku.mp4'
+import world from '../../prompts/programs/08/zwj 23.03.21.mp4'
 
 const volume=inject('volume',1)
-const props = defineProps({ id: String, step: Number, blocked: Boolean, time:Number })
-const emit = defineEmits(['step','finish','time'])
+const props = defineProps({ id: String, step: Number, blocked: Boolean, time:Number, caption:{type:Number,default:0} })
+const emit = defineEmits(['step','finish','time','caption'])
 function checkpoint(el){
   if(el!==player.value || el.readyState<1)return
   current.value=el.currentTime
@@ -30,7 +34,8 @@ const shows = {
   '04': { name: '黄同学 · 演唱', clips: [friendsWine], cues: ['朋友的酒'], headAt: [[73.3, 104.7], [191.5, 223], [235.8, 267.5]], headFade: 0.7 },
   '05': { name: '汪同学 · 演唱', clips: [winter], cues: ['当冬夜渐暖'] },
   '06': { name: '程同学 · 舞蹈表演', clips: [lemonade], cues: ['LEMONADE'] },
-  '07': { name: '胡同学 · 诗朗诵', clips: [shinjuku], cues: ['新宿决战'], loop: true }
+  '07': { name: '胡同学 · 诗朗诵', clips: [shinjuku], cues: ['新宿决战'], loop: true },
+  '08': { name: '祝同学 · 游戏演示', clips: [world], cues: ['老子的世界'] }
 }
 const show = computed(() => shows[props.id] ?? {name:programs[props.id],cues:['现场演出'],placeholder:true})
 const headOpacity = computed(() => {
@@ -44,6 +49,38 @@ const headOpacity = computed(() => {
 })
 const start = computed(() => show.value.start || 0)
 const last = computed(() => props.step === show.value.cues.length - 1)
+const scenes=parseCaptions(script)
+const tracks=Object.values(import.meta.glob('../../prompts/programs/03/bgm/*.mp3',{eager:true,import:'default'}))
+const playlist=props.id==='03'?Array.from(shows['03'].cues,drawBag(tracks)):[]
+const music=ref(null),musicBlocked=ref(false)
+async function playMusic(){
+  const el=music.value
+  if(!el)return
+  musicBlocked.value=false
+  try{await el.play()}catch(error){
+    if(el===music.value && error.name!=='AbortError')musicBlocked.value=true
+  }
+}
+watch(music,playMusic,{flush:'post'})
+const lines=computed(()=>props.id==='03'?scenes[show.value.cues[props.step].split('　')[0]]:null)
+const index=computed(()=>Math.min(props.caption,(lines.value?.length??1)-1))
+const atEnd=computed(()=>last.value && (!lines.value || index.value===lines.value.length-1))
+function advance(delta){
+  if(!lines.value)return move(delta)
+  const next=index.value+delta
+  if(next<0){
+    if(props.step>0){
+      const previous=show.value.cues[props.step-1].split('　')[0]
+      emit('step',props.step-1,scenes[previous].length-1)
+    }
+    return
+  }
+  if(next>=lines.value.length){
+    if(last.value)return requestExit()
+    return move(1)
+  }
+  emit('caption',next)
+}
 const player = ref(null), current = ref(0), duration = ref(0), paused = ref(true)
 const failed = ref(false), visible = ref(true), confirm = ref(false), ended = ref(false)
 let timer
@@ -91,14 +128,14 @@ function requestExit() {
 }
 function keyboard(e) {
   if (props.blocked || confirm.value || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.('.corner')) return
-  if (e.code==='ArrowLeft' && props.step===0) return
+  if (e.code==='ArrowLeft' && props.step===0 && !index.value) return
   if (!['ArrowRight','ArrowLeft','Space','KeyH'].includes(e.code)) return
   e.preventDefault()
   e.stopPropagation()
   if (e.repeat) return
   if (e.code === 'KeyH') visible.value = !visible.value
   else if (e.code === 'Space' && player.value) toggle()
-  else move(e.code === 'ArrowLeft' ? -1 : 1)
+  else advance(e.code === 'ArrowLeft' ? -1 : 1)
 }
 onMounted(() => window.addEventListener('keydown', keyboard, true))
 onBeforeUnmount(() => {
@@ -109,6 +146,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="live-stage" :class="{clear:!visible && !confirm}" @mousemove="reveal" @click="reveal">
+    <audio v-if="playlist[step]" :key="step" ref="music" :src="playlist[step]" :volume="volume * .45" loop />
     <div v-if="show.clips" class="screen">
       <video ref="player" :volume="volume" :loop="!!show.loop" :key="`${id}-${step}`" :src="show.clips[step]" preload="auto" playsinline
         @loadedmetadata="duration=$event.target.duration; $event.target.currentTime=Math.max(start,time||0)"
@@ -121,10 +159,22 @@ onBeforeUnmount(() => {
       <small>高三十五班 · 元旦联欢</small>
       <h1>{{show.name}}</h1>
     </div>
-    <Backdrop v-else :key="step" :scene="step" />
+    <template v-else>
+      <Backdrop :key="step" :scene="step" />
+      <div class="captions" aria-live="polite" @click.stop="advance(1)">
+        <strong>{{lines[index].speaker}}</strong>
+        <div>{{lines[index].text}}</div>
+      </div>
+    </template>
     <div v-if="visible && !confirm" class="controls" @click.stop @mousemove.stop="hold" @mouseleave="reveal">
       <div class="cue"><small>{{show.name}}　/　{{step+1}} · {{show.cues.length}}</small>{{show.cues[step]}}</div>
       <button v-if="show.cues.length>1" :disabled="step===0" @click="move(-1)">上一{{player?'首':'场'}}</button>
+      <template v-if="lines">
+        <button v-if="musicBlocked" @click="playMusic">重试配乐</button>
+        <button :disabled="!step && !index" @click="advance(-1)">上一句</button>
+        <span>{{index+1}} / {{lines.length}}</span>
+        <button class="accent" @click="advance(1)">{{atEnd?'谢幕':index===lines.length-1?'换场':'下一句'}}</button>
+      </template>
       <template v-if="show.clips">
         <button class="accent" @click="toggle">{{failed?'重试':ended?'重播':paused?'播放':'暂停'}}</button>
         <span v-if="failed">视频无法播放</span>
@@ -139,7 +189,7 @@ onBeforeUnmount(() => {
     </div>
     <div v-if="confirm" class="curtain" @click.stop>
       <div role="alertdialog" aria-label="结束节目确认">
-        <p>{{last?'确认演出结束，回到剧情？':'还有未展示的场次，确定提前结束节目？'}}</p>
+        <p>{{atEnd?'确认演出结束，回到剧情？':'还有未展示的内容，确定提前结束节目？'}}</p>
         <button @click="confirm=false; reveal()">留在舞台</button>
         <button class="accent" @click="emit('finish')">确认结束</button>
       </div>
@@ -150,6 +200,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .live-stage{position:fixed;inset:0;z-index:10;background:#060910;color:#f6f9ff;display:grid;place-items:center;font:500 clamp(12px,1.1vw,23px)/1.4 'Microsoft YaHei',sans-serif;overflow:hidden}
 .clear{cursor:none}
+.captions{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(transparent,#060910df 20%,#060910fa);padding:5vh 5vw max(6vh,46px);font-size:calc(min(2vw,3.55vh) * var(--reading));font-weight:700;line-height:1.35;text-align:center;text-shadow:0 2px 5px #000;color:white;cursor:pointer}
+.clear .captions{cursor:none}
+.captions strong{display:block;color:#ffdf92;font-size:.8em;margin-bottom:.2em}
+.captions+.controls{top:2vh;bottom:auto}
 .stage-card{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 0%,#395a85,#101e39 65%,#080e20);font-family:'SimSun',serif}
 .stage-card small{color:#edd8ae;letter-spacing:.32em;font-size:min(1.7vw,3vh);border-bottom:1px solid #edd8ae88;padding:0 1em .8em}
 .stage-card h1{font-size:min(5vw,9vh);letter-spacing:.1em;margin:.6em 0 1.4em}

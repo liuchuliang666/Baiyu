@@ -1,11 +1,11 @@
 <script setup>
-import picture from '../art/cg1.webp'
+import picture from '../art/1927.webp'
 
 defineProps({ hasSave: Boolean, subtitle: String })
-const emit = defineEmits(['start', 'resume', 'load', 'settings', 'games', 'exit'])
+const emit = defineEmits(['start', 'resume', 'load', 'settings', 'games', 'about', 'exit'])
 const entries = [
   ['start', '开始游戏'], ['resume', '继续游戏'], ['load', '读取存档'],
-  ['settings', '设置'], ['games', '小游戏'], ['exit', '退出游戏']
+  ['settings', '设置'], ['games', '小游戏'], ['about', '关于'], ['exit', '退出游戏']
 ]
 </script>
 
@@ -53,7 +53,7 @@ const entries = [
 .breeze svg{stroke:none;fill:#fffffff5;filter:drop-shadow(0 0 .4vh #a6b9e4);animation:flutter 7s infinite alternate ease-in-out}
 .breeze i{position:absolute;top:-10vh;animation:fall linear infinite}
 .breeze i:empty{width:.38vh;height:.38vh;border-radius:50%;box-shadow:0 0 6px 1px #fff;background:white}
-.cover{position:absolute;left:7%;top:14%;width:min(29vw,51vh);text-align:center;filter:drop-shadow(0 0 1.2vh #fff9);animation:appear 1.25s ease-out}
+.cover{position:absolute;left:3%;top:16%;width:min(25vw,45vh);text-align:center;filter:drop-shadow(0 0 1.2vh #fff9);animation:appear 1.25s ease-out}
 .lettering{width:100%;height:auto;display:block;fill:currentColor;stroke:none}
 .lines{stroke:currentColor;stroke-width:1.7;fill:none}
 .lettering text{font:600 11px Georgia,serif;letter-spacing:4px}
