@@ -12,6 +12,12 @@
 
 ### 腾讯云 EdgeOne Makers：从 Gitee 自动部署
 
+**推荐：发布现成网页。** 在控制台选择生产分支 `web`，框架 Other，根目录和输出目录均为 `./`，安装和构建命令留空（必填时填 `echo skip`）。不需要把 `web` 合并回 `main`。
+
+在 `main` 开发，先执行 `npm run deploy:web -- --dry-run` 对比本地缓存的 `origin/web`，不推送。完成测试并提交源码后执行 `npm run deploy:web`。它会获取远程网页基线，在临时目录构建和检查，仅在内容变化时向 `web` 追加提交，触发已配置的部署。不会自动推送 `main`，请单独备份源码。首次使用单分支克隆时先执行 `git fetch origin refs/heads/web:refs/remotes/origin/web`。若远程推送冲突，请检查他人改动，不要强推。
+
+**另一种方式：由云端构建源码。** 仅在希望直接从 `main` 构建时使用以下配置，不要与上面的静态分支配置混用。
+
 导入仓库，选择生产分支 `main`、框架 `Vite`、根目录 `./`、输出目录 `dist`。使用 Node.js 22.12+ 或 24，安装命令 `npm ci --ignore-scripts`，构建命令 `npm run build:edgeone`。不要用默认的 `npm run build`，它为桌面版保留大视频。部署成功后，推送到生产分支可触发自动更新。
 
 云端无需 FFmpeg。`edge-media/` 内为预先转换的 H.264/AAC 版本。替换节目时同步替换对应的同名 MP4，更新 `edge-media/sources.json` 中原文件的 SHA-256（小写）。构建会检查源文件指纹、映射命中及 24 MB 单文件预算。需要在本地复测时注意该命令会重新生成 `dist/`。
