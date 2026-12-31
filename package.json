@@ -6,6 +6,7 @@
   "scripts": {
     "build": "vite build",
     "build:web": "node scripts/web.mjs",
+    "build:edgeone": "node scripts/edgeone.mjs",
     "start": "npm run build && electron .",
     "dev": "vite",
     "pack": "npm run build && node scripts/pack.cjs",

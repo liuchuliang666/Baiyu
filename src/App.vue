@@ -14,6 +14,7 @@ import {backdropFor} from './story/scenes.mjs'
 import {programs,menu,labels,endings,loopEndings,library,newSlot,restore,goto,route,finishShow,label} from './story/flow.mjs'
 import {prizes} from './party.mjs'
 
+const web=!window.party
 const store=window.party??{
   read:()=>JSON.parse(localStorage.getItem('class15')),
   write:value=>localStorage.setItem('class15',JSON.stringify(value))
@@ -237,6 +238,7 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
         <div class="bar"><h2>{{headings[panel]}}</h2><button @click="close">关闭 ×</button></div>
         <p v-if="error">{{error}}</p>
         <article v-if="panel==='about'" class="about">
+          <a v-if="web" class="repo" href="https://gitee.com/liuchuliang666/wgsz-2027-new-years-day-interesting-game" target="_blank" rel="noopener noreferrer">在 Gitee 查看原仓库 ↗</a>
           <p v-for="(line,i) in roster" :key="i" :class="{section:['开发组','演员'].includes(line)}">{{line}}</p>
           <h3>{{notes[0]}}</h3>
           <p v-for="line in notes.slice(1)" :key="line" class="prose">{{line}}</p>
@@ -292,6 +294,7 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 
 <style scoped>
 .reading{font-size:calc(1em * var(--reading))}
+.about .repo{display:inline-flex;align-items:center;min-height:44px;color:#23558b;text-underline-offset:.25em}
 .desk{width:min(840px,87vw);max-height:86vh;overflow:auto;text-align:left;padding:0;background:linear-gradient(150deg,#fff,#ebf5ff);border:1px solid white;border-radius:22px;font-size:clamp(14px,1.15vw,20px)}
 .paper{padding:2em}.bar{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#f7fbffed;z-index:1}
 .about{text-align:center;line-height:1.8;overflow-wrap:anywhere}.about p{margin:.25em 0;min-height:.6em}.about .section,.about h3{color:#943350;font-size:1.2em;font-weight:bold;margin:1.3em 0 .6em}.about .prose{text-align:justify;text-indent:2em;margin:.8em 0}
