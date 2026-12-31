@@ -16,7 +16,7 @@ try {
   if (installer) {
     const compiler = process.env.ISCC || 'ISCC.exe'
     execFileSync(compiler, ['/Q', `/DSourceRoot=${out}`, `/DAppVersion=${version}`, `/O${release}`, path.join(__dirname, 'setup.iss')], { stdio: 'inherit' })
-    console.log(path.join(release, `Class15-Setup-${version}-x64.exe`))
+    console.log(path.join(release, `Baiyu-Setup-${version}-x64.exe`))
   } else console.log(out)
 } finally {
   if (installer && path.dirname(out) === release && path.basename(out).startsWith('stage-')) {
