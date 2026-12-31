@@ -10,7 +10,7 @@ export function menu(slot){
   const group=remaining.some(p=>p.group===1)?1:2
   return {group,items:remaining.filter(p=>p.group===group)}
 }
-export const labels = {intro:'序幕 · 班门口的报幕员',group1:'第一组 · 纸的正面',interaction1:'中场互动 Ⅰ',back1:'昨天的事',interaction2:'中场互动 Ⅱ',back2:'合照之后',group2:'第二组 · 纸的背面',interaction3:'中场互动 Ⅲ',back3:'十秒视频',finale:'第三幕 · 结束语',heart:'第四幕 · 记住我吗',finalChoice:'终幕 · 由观众决定',good:'结局 · 被看见',normal:'结局 · 仍在门口',bad:'结局 · 无人看见',quiet:'结局 · 有人来过'}
+export const labels = {intro:'序幕 · 班门口的报幕员',group1:'第一组 · 纸的正面',interaction1:'中场互动 Ⅰ',back1:'昨天的事',interaction2:'中场互动 Ⅱ',back2:'合照之后',group2:'第二组 · 纸的背面',interaction3:'中场互动 Ⅲ',back3:'十秒视频',finale:'第三幕 · 结束语',heart:'第四幕 · 记住我吗',finalChoice:'终幕 · 由观众决定',good:'结局 · 被看见',normal:'结局 · 仍在门口',bad:'结局 · 无人看见',quiet:'结局 · 有人来过',recall:'重新相遇 · 回忆'}
 export const endings=['good','normal','bad','quiet']
 export const loopEndings=['bad']
 // 首句黑屏对白、末句（不含旧版 LOOP / END 按钮文案）、结局类别。

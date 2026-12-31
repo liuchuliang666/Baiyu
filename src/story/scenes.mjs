@@ -12,7 +12,7 @@ const cuts = {
   back3: {0:'bg1',3:'1921',6:'bg1'},
   finale: {0:'bg3',1:'bg1',17:'1920',20:'bg1'},
   finalChoice: {0:'cg2'},
-  recall: {0:'1921'},
+  recall: {0:'black',3:'1921'},
   bad: {0:'quiet',5:'1926'},
   normal: {0:'bg1',4:'quiet',5:'1922'},
   good: {0:'bg1',9:'good',20:'1924',[script.good.length-1]:'happy'},

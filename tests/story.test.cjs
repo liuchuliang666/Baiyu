@@ -58,6 +58,9 @@ test('开场、演出、回忆和结局均使用对应 CG，所有场景文件�
   assert.equal(backdropFor({node:'intro',line:0}),'black')
   assert.equal(backdropFor({node:'intro',line:2}),'black')
   assert.equal(backdropFor({node:'intro',line:3}),'1927')
+  assert.equal(backdropFor({node:'recall',line:0}),'black')
+  assert.equal(backdropFor({node:'recall',line:2}),'black')
+  assert.equal(backdropFor({node:'recall',line:3}),'1921')
   for(const [node,image] of [['bad','1926'],['normal','1922']]){
     const system=script[node].findIndex(([speaker])=>speaker==='系统')
     assert.equal(backdropFor({node,line:system-1}),image)
