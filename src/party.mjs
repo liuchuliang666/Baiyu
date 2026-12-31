@@ -22,7 +22,10 @@ function shuffle(items) {
   }
   return items
 }
-// 只在确认选择时确定玩法。完成记录按实际游玩顺序统计。
+// 玩法相对权重：猜猜我是谁(2)、故事重现(5)出现频率高于其他可重复玩法；固定九宫格(4)与掰手腕(8)只出现一次。
+const gameWeights = { 1: 1, 2: 1.6, 4: 1, 5: 1.6, 6: 1, 7: 1, 8: 1, 9: 1 }
+
+// 只在确认选择时确定玩法。按加权进度均衡调度，避免同一玩法短期内反复扎堆。
 export function selectGame(state,number,penguinMode,hasFilms=true){
   const played=state.done.map(n=>state.deck[n-1])
   const eligible=Object.keys(games).map(Number).filter(id=>
@@ -30,11 +33,17 @@ export function selectGame(state,number,penguinMode,hasFilms=true){
   const unseen=eligible.filter(id=>!played.includes(id))
   // 固定九宫格和掰手腕只安排一次，其他玩法可换题。
   const pool=unseen.length?unseen:eligible.filter(id=>![4,8].includes(id))
-  const different=pool.filter(id=>id!==played.at(-1) && id!==state.lastDraw)
-  const choices=different.length?different:pool
+  // 当可重复池足够大（≥4种）时避开最近 2 次玩法，否则避开最近 1 次，防止后期同一游戏扎堆同时不破坏权重比例。
+  const recent1=new Set([played.at(-1), state.lastDraw].filter(Boolean))
+  const recent2=pool.length>=4?new Set([...played.slice(-2), state.lastDraw].filter(Boolean)):recent1
+  const choices=pool.filter(id=>!recent2.has(id))
+  const candidates=choices.length?choices:pool.filter(id=>!recent1.has(id))
+  const finalPool=candidates.length?candidates:pool
   const count=id=>played.filter(x=>x===id).length
-  const min=Math.min(...choices.map(count))
-  const id=shuffle(choices.filter(id=>count(id)===min))[0]
+  // 按“已出现次数 / 权重”最低的候选优先，保证整体均匀且 2/5 比例更高
+  const ratio=id=>count(id)/(gameWeights[id]||1)
+  const min=Math.min(...finalPool.map(ratio))
+  const id=shuffle(finalPool.filter(id=>Math.abs(ratio(id)-min)<1e-6))[0]
   const deck=state.deck.slice()
   deck[number-1]=id
   return {...state,deck,current:number,lastDraw:id}

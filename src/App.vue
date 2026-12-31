@@ -39,8 +39,8 @@ const mode=computed(()=>home.value?'title':standalone.value?'games':story.value.
 const node=computed(()=>story.value?.node)
 const lines=computed(()=>script[node.value]??[])
 const outro=computed(()=>mode.value==='scene' && closing[node.value])
-const dark=computed(()=>!!outro.value && story.value.line>=outro.value[0])
-const rolling=ref(false)
+const dark=computed(()=>mode.value==='scene' && ((!!outro.value && story.value.line>=outro.value[0]) || backdrop.value==='black'))
+const rolling=ref(false), scare=ref('')
 async function finishCredits(){
   if(loopEndings.includes(node.value)){
     if(!await update({...route(slot.value),trail:[]}))return
@@ -57,7 +57,7 @@ const options=computed(()=>{
 const backdrop=computed(()=>backdropFor(story.value))
 const interlude=computed(()=>!standalone.value && mode.value==='games' && ['back1','back2','back3'].includes(node.value))
 const score=computed(()=>{
-  if(rolling.value)return 'credits'
+  if(rolling.value)return 'off'
   if(mode.value==='title')return 'title'
   if(interlude.value){
     const {music,current,deck,stage}=slot.value.party
@@ -66,7 +66,14 @@ const score=computed(()=>{
   }
   if(mode.value!=='scene')return 'off'
   const n=node.value
-  if(n==='bad')return story.value.line===9?'bad':story.value.line>9?'prelude':'story'
+  if(n==='bad'){
+    if(scare.value==='black')return 'off'
+    if(scare.value==='bad')return 'horror'
+    if(scare.value==='good')return 'story'
+    if(story.value.line===9)return 'bad'
+    if(story.value.line>=7 && !scare.value)return 'horror'
+    return story.value.line>9?'prelude':'story'
+  }
   if(n==='normal')return story.value.line>=9?'prelude':'quiet'
   if(endings.includes(n))return n
   if(n.startsWith('after'))return 'waltz'
@@ -148,7 +155,7 @@ async function advance(i,skip=false){
   const s=story.value, n=node.value
   if(n.startsWith('group') && programme.value.items.length && i===programme.value.items.length && !confirm('确定提前离场，进入提前结束的剧情？'))return
   if(options.value.length && i==null)return
-  if(dark.value && s.line>=outro.value[1]){auto.value=false;rolling.value=true;return}
+  if(outro.value && s.line>=outro.value[1]){auto.value=false;rolling.value=true;return}
   const stop=skip?(outro.value?.[0]??lines.value.length-1):s.line+1
   const add=lines.value.slice(s.line,stop).map(([actor,text])=>[actor,text])
   if(i!=null)add.push(['选择',options.value[i]])
@@ -215,9 +222,9 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
   <template v-if="db">
     <Score :mode="score" :volume="volume"/>
     <Title v-if="home" :has-save="!!slot" subtitle="武钢三中 · 高三十五班元旦联欢" @start="start()" @resume="home=false" @games="enterGames" @load="open('load')" @settings="open('settings')" @about="open('about')" @exit="exit"/>
-    <Credits v-else-if="rolling" :kind="outro[2]" :name="labels[node].split(' · ')[1]" :retry="!!error" @finish="finishCredits"/>
+    <Credits v-else-if="rolling" :kind="outro[2]" :name="labels[node].split(' · ')[1]" :volume="volume" :retry="!!error" @finish="finishCredits"/>
     <Scene v-else-if="mode==='scene'" :dark="dark" :line="lines[outro?Math.min(story.line,outro[1]):story.line]" :node="node" :scene="backdrop" :e="story.e" :options="options" :menu="programme" :speed="db.settings.speed" :auto="auto" :notice="notice"
-      @next="advance()" @choose="advance($event)" @skip="advance(undefined,true)" @auto="auto=!auto" @home="title" @save="open('save')" @load="open('load')" @settings="open('settings')" @history="open('history')"/>
+      @scare="scare=$event" @next="advance()" @choose="advance($event)" @skip="advance(undefined,true)" @auto="auto=!auto" @home="title" @save="open('save')" @load="open('load')" @settings="open('settings')" @history="open('history')"/>
     <Stage v-else-if="mode==='stage'" :key="db.active+':'+story.id" :id="story.id" :step="story.step" :time="story.time" :blocked="!!panel" :caption="story.caption" @caption="changeStory({...story,caption:$event})" @time="changeStory({...story,time:$event})" @step="(step,caption=0)=>changeStory({...story,step,time:0,caption})" @finish="finish"/>
     <Party v-else :key="db.active" :state="slot.party" :standalone="standalone" :slot-number="db.active+1" :interlude="interlude" :penguin-mode="db.settings.penguin" :busy="busy" :volume="volume" :persist="persist" @back="back" @home="title" @load="open('load')"/>
     <Corner v-if="!dark" v-model:font-scale="fontScale" v-model:volume="volume" @save-volume="saveVolume" :can-undo="canUndo" @previous="previous" :enabled="!!db.settings.penguin" :status="status" @save="manual" @toggle="write({...db,settings:{...db.settings,penguin:!db.settings.penguin}})"/>

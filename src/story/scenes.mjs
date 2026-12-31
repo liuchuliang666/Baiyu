@@ -2,7 +2,7 @@ import {script} from './script.js'
 
 // 每个切点从该句开始，直到下一个切点；读档、后退也由当前行确定画面。
 const cuts = {
-  intro: {0:'1927',1:'cg1',5:'bg1'},
+  intro: {0:'black',3:'1927',4:'cg1',8:'bg1'},
   group1: {0:'bg3'},
   group2: {0:'bg1',[script.group2.length-1]:'bg3'},
   before01: {0:'1920'},

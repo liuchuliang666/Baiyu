@@ -1,6 +1,6 @@
 {
   "name": "class15-party",
-  "version": "1.0.0-beta",
+  "version": "1.0.0-alpha",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {

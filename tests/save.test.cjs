@@ -17,10 +17,15 @@ test('按实际选择顺序覆盖玩法，企鹅模式排除目录 01 和 07，�
       const id=s.deck[number-1]
       assert.ok(ids.includes(id))
       assert.notEqual(id,seen.at(-1))
+      if(i>=2 && ids.filter(x=>![4,8].includes(x)).length>=4)assert.notEqual(id,seen.at(-2))
       if(i<ids.length||[4,8].includes(id))assert.ok(!seen.includes(id))
       seen.push(id)
       s={...s,current:null,done:[...s.done,number]}
     }
+    // 30 次游玩后，猜猜我是谁(2)和故事重现(5)次数高于常规可重复玩法，且整体均匀无失衡
+    const freq=Object.fromEntries(ids.map(id=>[id,seen.filter(x=>x===id).length]))
+    const regulars=ids.filter(id=>![2,5,4,8].includes(id))
+    for(const hi of [2,5])for(const reg of regulars)assert.ok(freq[hi]>freq[reg],`expected ${hi}(${freq[hi]}) > ${reg}(${freq[reg]})`)
     assert.deepEqual(s.awards,awards)
   }
   const draw=drawBag(Array(5).keys()),items=Array.from({length:15},draw)

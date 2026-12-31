@@ -18,6 +18,7 @@ async function run() {
   fs.cpSync('release/Class15',folder,{recursive:true,filter:f=>!f.endsWith('party-save.json')})
   let p = await launch()
   await p.locator('[data-action=start]').click()
+  for(let i=0;i<3;i++){await p.waitForSelector('.final-words');await p.waitForTimeout(550);await p.locator('.vn-scene').click();await p.locator('.vn-scene').click()}
   await p.locator('[data-action=skip]').click()
   await p.getByText('↶ 上一步').click()
   await p.waitForFunction(()=>document.querySelector('.vn-text').innerText.includes('高三十五班'))

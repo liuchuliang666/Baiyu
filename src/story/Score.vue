@@ -38,7 +38,7 @@ function init() {
 function busFor(mode) {
   const input = ctx.createGain(), out = ctx.createGain()
   input.connect(out).connect(master)
-  if (mode !== 'bad') {
+  if (mode !== 'bad' && mode !== 'horror') {
     const room = ctx.createConvolver(), wet = ctx.createGain()
     room.buffer = impulse
     wet.gain.value = .24
@@ -101,14 +101,53 @@ function outage(bus,at){
   hum.start(at+.9)
   bus.stop=()=>hum.stop()
 }
+// Intense horror jumpscare sting: sub-bass slam, dissonant screech cluster, and glitch static with eerie reverb tail.
+function horror(bus,at){
+  const room=ctx.createConvolver(), wet=ctx.createGain()
+  room.buffer=impulse
+  wet.gain.value=.42
+  room.connect(wet).connect(bus.out)
+
+  // Deep sub-bass drop
+  const sub=ctx.createOscillator(), subGain=ctx.createGain()
+  sub.type='sine'
+  sub.frequency.setValueAtTime(118,at).exponentialRampToValueAtTime(32,at+1.25)
+  subGain.gain.setValueAtTime(0,at).linearRampToValueAtTime(.42,at+.01).exponentialRampToValueAtTime(.0001,at+1.35)
+  sub.connect(subGain).connect(bus.input)
+  sub.start(at); sub.stop(at+1.4)
+
+  // Dissonant tritone / minor-second metallic screech
+  for(const [hz,end,peak,dur] of [[554,510,.12,1.15],[587,565,.13,1.25],[831,790,.11,1.05],[1175,1090,.09,.85],[1244,1210,.08,.9]]){
+    const osc=ctx.createOscillator(), bp=ctx.createBiquadFilter(), g=ctx.createGain()
+    osc.type='sawtooth'
+    osc.frequency.setValueAtTime(hz,at).exponentialRampToValueAtTime(end,at+dur)
+    bp.type='bandpass'; bp.frequency.value=hz*1.3; bp.Q.value=3.2
+    g.gain.setValueAtTime(0,at).linearRampToValueAtTime(peak,at+.006).exponentialRampToValueAtTime(peak*.28,at+.48).exponentialRampToValueAtTime(.0001,at+dur)
+    osc.connect(bp).connect(g)
+    g.connect(bus.input); g.connect(room)
+    osc.start(at); osc.stop(at+dur+.05)
+  }
+
+  // Harsh flickering static bursts across the 0.5s flash
+  for(const [delay,dur,freq,peak] of [[0,.09,2400,.36],[.12,.07,3200,.32],[.23,.11,1900,.38],[.38,.1,2800,.3]]){
+    const noise=ctx.createBufferSource(), hp=ctx.createBiquadFilter(), g=ctx.createGain()
+    noise.buffer=impulse
+    hp.type='bandpass'; hp.frequency.value=freq; hp.Q.value=1.4
+    g.gain.setValueAtTime(peak,at+delay).exponentialRampToValueAtTime(.001,at+delay+dur)
+    noise.connect(hp).connect(g)
+    g.connect(bus.input); g.connect(room)
+    noise.start(at+delay,0,dur)
+  }
+}
 function schedule() {
   const bus = current
   if (!bus || ctx.state !== 'running') return
   const {mode} = bus
-  if (mode === 'bad') {
+  if (mode === 'bad' || mode === 'horror') {
     if (bus.bar) return
     bus.bar++
-    outage(bus,ctx.currentTime+.015)
+    if (mode === 'horror') horror(bus,ctx.currentTime+.01)
+    else outage(bus,ctx.currentTime+.015)
     clearInterval(timer)
     return
   }
@@ -172,7 +211,7 @@ function sync() {
   if (!ctx) init()
   master.gain.setTargetAtTime(level(),ctx.currentTime,.04)
   if (current?.mode===props.mode) return
-  if (props.mode==='bad') {
+  if (props.mode==='bad' || props.mode==='horror') {
     buses.forEach(disconnect)
   } else if (current) {
     const old = current

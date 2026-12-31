@@ -1,12 +1,14 @@
 <script setup>
-import {ref,onMounted,onBeforeUnmount,onUpdated} from 'vue'
+import {ref,watch,onMounted,onBeforeUnmount,onUpdated} from 'vue'
 import {roster,cards,greeting} from './credits.mjs'
-const props=defineProps({kind:String,name:String,retry:Boolean})
+import endingTrack from '../../assets/endingmusic.m4a'
+const props=defineProps({kind:String,name:String,retry:Boolean,volume:{type:Number,default:.35}})
 const emit=defineEmits(['finish'])
 const page=ref(0)
 const title=`已达成 ${props.kind}结局`
 const count=ref(0),phase=ref('card'),roll=ref(null)
 const fast=ref(false),root=ref(null)
+const audio=ref(null)
 const speed=()=>fast.value?4:1
 onUpdated(()=>{
   for(const animation of root.value.getAnimations({subtree:true})){
@@ -34,8 +36,26 @@ function type(){
     wait(type,count.value===title.length?650:175)
   }else wait(()=>phase.value='fade',2600)
 }
-onMounted(()=>wait(type,450))
-onBeforeUnmount(()=>clearTimeout(timer))
+function syncVolume(){
+  if(audio.value) audio.value.volume=Math.min(1,Math.max(0,props.volume??.35))
+}
+function unlock(){
+  if(audio.value?.paused) audio.value.play().catch(()=>{})
+}
+watch(()=>props.volume,syncVolume)
+onMounted(()=>{
+  wait(type,450)
+  syncVolume()
+  audio.value?.play().catch(()=>{})
+  document.addEventListener('pointerdown',unlock,true)
+  document.addEventListener('keydown',unlock,true)
+})
+onBeforeUnmount(()=>{
+  clearTimeout(timer)
+  document.removeEventListener('pointerdown',unlock,true)
+  document.removeEventListener('keydown',unlock,true)
+  audio.value?.pause()
+})
 function start(){
   phase.value='roll'
   const distance=roll.value.offsetHeight+window.innerHeight
@@ -46,6 +66,7 @@ function start(){
 </script>
 <template>
   <section class="credits" ref="root">
+    <audio ref="audio" :src="endingTrack" loop preload="auto"></audio>
     <div v-if="phase==='card'||phase==='fade'" class="card" :class="{fade:phase==='fade'}" @animationend="start">
       <small>{{title.slice(0,count)}}</small>
       <div>{{name.slice(0,Math.max(0,count-title.length))}}</div>

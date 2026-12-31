@@ -53,9 +53,11 @@ test('开场、演出、回忆和结局均使用对应 CG，所有场景文件�
   for(const [node,lines] of Object.entries(script)){
     lines.forEach((_,line)=>frames.add(backdropFor({node,line})))
   }
-  for(const name of frames)assert.ok(require('node:fs').existsSync(`src/art/${name}.webp`),name)
+  for(const name of frames)if(name!=='black')assert.ok(require('node:fs').existsSync(`src/art/${name}.webp`),name)
   for(const id of [1917,1918,1920,1921,1922,1923,1924,1925,1926,1927])assert.ok(frames.has(String(id)),String(id))
-  assert.equal(backdropFor({node:'intro',line:0}),'1927')
+  assert.equal(backdropFor({node:'intro',line:0}),'black')
+  assert.equal(backdropFor({node:'intro',line:2}),'black')
+  assert.equal(backdropFor({node:'intro',line:3}),'1927')
   for(const [node,image] of [['bad','1926'],['normal','1922']]){
     const system=script[node].findIndex(([speaker])=>speaker==='系统')
     assert.equal(backdropFor({node,line:system-1}),image)

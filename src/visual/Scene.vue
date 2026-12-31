@@ -6,9 +6,10 @@ const props = defineProps({
   line: {type:Array,default:()=>[]}, scene:String, node:String, e:Number, dark:Boolean,
   options: {type:Array,default:()=>[]}, menu:Object, speed:{type:Number,default:38}, auto:Boolean, notice:String
 })
-const emit = defineEmits(['next','choose','history','settings','home','auto','save','load','skip'])
+const emit = defineEmits(['next','choose','history','settings','home','auto','save','load','skip','scare'])
 const pictures = import.meta.glob('../art/*.webp', {eager:true,import:'default'})
 const art = name => pictures[`../art/${name}.webp`]
+const isBlack = computed(()=>frame.value==='black')
 const speaker = computed(()=>props.line?.[0] || '')
 const text = computed(()=>props.line?.[1] || '')
 // 剧本表情：1 平静，2 微笑，3 害羞。源图 2、3 顺序相反。
@@ -18,29 +19,37 @@ const controls = [
   ['history','回看'], ['save','存档'], ['load','读档'], ['auto','自动'],
   ['skip','快进'], ['hide','隐藏'], ['settings','设置'], ['home','标题']
 ]
-const hidden = ref(false), count = ref(0), badCut = ref(false), badBlackout = ref(false)
+const hidden = ref(false), count = ref(0), badStage = ref('')
 const complete = computed(()=>count.value>=text.value.length)
 const frame = computed(()=>props.scene==='1923' && !complete.value ? 'quiet' : props.scene)
 const choosing = computed(()=>complete.value && !!props.options?.length)
 const programme = computed(()=>props.node==='group1'||props.node==='group2')
 const paused = ()=>hidden.value || document.hidden || !!document.querySelector('dialog[open]')
-const badOutage = computed(()=>props.node==='bad' && speaker.value==='系统')
 // 好感度 0..10 映射到立绘不透明度 0.65..0.95（0 为自然的轻度半透，10 几乎实体仍隐约透背景）
 const actorOpacity = computed(()=>0.65 + Math.min(10, Math.max(0, props.e || 0)) * 0.03)
-let typing, advance, outageTimers = []
-function clearOutage(){
-  outageTimers.forEach(clearTimeout)
-  outageTimers=[]
-  badBlackout.value=false
-  badCut.value=false
+let typing, advance, scareTimers = []
+function setBadStage(stage){
+  badStage.value=stage
+  emit('scare', stage)
 }
-function runBadOutage(){
-  clearOutage()
-  // 电源故障时闪回旧版坏结局，再回到门框外的白羽。
-  badBlackout.value=true
-  outageTimers=[
-    setTimeout(()=>{ badBlackout.value=false; badCut.value=true }, 150),
-    setTimeout(()=>{ badCut.value=false }, 1150)
+function clearScare(){
+  scareTimers.forEach(clearTimeout)
+  scareTimers=[]
+  if(badStage.value) setBadStage('')
+}
+function runBadScare(){
+  clearScare()
+  // 坏结局进入黑屏提示前：good ending 1s → 闪黑一瞬(0.12s) → bad ending 0.5s(闪烁+恐怖音效) → 正常黑屏后续
+  fading.value=true
+  setBadStage('good')
+  scareTimers=[
+    setTimeout(()=>setBadStage('black'), 1000),
+    setTimeout(()=>setBadStage('bad'), 1120),
+    setTimeout(()=>{
+      setBadStage('')
+      fading.value=false
+      type()
+    }, 1620)
   ]
 }
 function type(){
@@ -53,12 +62,16 @@ watch([()=>props.line,()=>props.node],(_,previous)=>{
   clearTimeout(typing)
   hidden.value=false
   count.value=0
-  fading.value=props.dark && (!previous?.[0] || !wasDark)
+  const enterDark=props.dark && (!previous?.[0] || !wasDark)
   wasDark=props.dark
-  if(fading.value)typing=setTimeout(()=>{fading.value=false;type()},500)
-  else type()
-  if(badOutage.value && !props.dark) runBadOutage()
-  else clearOutage()
+  if(props.node==='bad' && enterDark){
+    runBadScare()
+  }else{
+    clearScare()
+    fading.value=enterDark
+    if(fading.value)typing=setTimeout(()=>{fading.value=false;type()},500)
+    else type()
+  }
 },{immediate:true})
 function autoplay(){
   if(paused()) advance=setTimeout(autoplay,300)
@@ -95,7 +108,7 @@ onMounted(()=>window.addEventListener('keydown',keydown))
 onBeforeUnmount(()=>{
   clearTimeout(typing)
   clearTimeout(advance)
-  clearOutage()
+  clearScare()
   window.removeEventListener('keydown',keydown)
 })
 </script>
@@ -103,10 +116,9 @@ onBeforeUnmount(()=>{
 <template>
   <section class="vn-scene" @click="next" @contextmenu.prevent="hidden=!hidden">
     <Transition name="dissolve">
-      <img class="vn-bg" :key="frame" :src="art(frame) || art('bg1')" alt="" draggable="false">
+      <div v-if="isBlack" :key="frame" class="vn-bg vn-pure-black"></div>
+      <img v-else class="vn-bg" :key="frame" :src="art(frame) || art('bg1')" alt="" draggable="false">
     </Transition>
-    <img v-if="node==='bad'" class="vn-bg bad-cut" :class="{on:badCut}" :src="art('bad')" alt="" draggable="false">
-    <div v-if="node==='bad'" class="vn-blackout" :class="{on:badBlackout}"></div>
     <div class="vn-light"></div>
     <Transition name="dissolve">
       <div v-if="portrait" class="actor" :class="{listening:speaker!=='白羽'}" :style="{opacity:actorOpacity}">
@@ -115,10 +127,16 @@ onBeforeUnmount(()=>{
         </Transition>
       </div>
     </Transition>
-    <div v-if="dark" class="final-words">
-      <div v-if="!fading && !hidden"><strong v-if="speaker">{{speaker}}</strong>{{speaker?'「':''}}{{text.slice(0,count)}}<span>{{text.slice(count)}}</span><span v-if="speaker" :style="{visibility:complete?'visible':'hidden'}">」</span></div>
+    <Transition name="dissolve">
+      <div v-if="dark && !badStage" class="final-words">
+        <div v-if="!fading && !hidden"><strong v-if="speaker">{{speaker}}</strong>{{speaker?'「':''}}{{text.slice(0,count)}}<span>{{text.slice(count)}}</span><span v-if="speaker" :style="{visibility:complete?'visible':'hidden'}">」</span></div>
+      </div>
+    </Transition>
+    <div v-if="node==='bad'" class="bad-scare" :class="badStage">
+      <img v-show="badStage==='good'" class="vn-bg" :src="art('good')" alt="" draggable="false">
+      <img v-show="badStage==='bad'" class="vn-bg scare-flash" :src="art('bad')" alt="" draggable="false">
     </div>
-    <template v-else-if="!hidden">
+    <template v-if="!dark && !hidden">
       <Transition name="print">
         <div v-if="notice" :key="notice" class="notice">{{notice}}</div>
       </Transition>
@@ -161,12 +179,23 @@ onBeforeUnmount(()=>{
 .final-words span{visibility:hidden}
 @keyframes lights-out{from{opacity:0}to{opacity:1}}
 .vn-scene{position:fixed;inset:0;isolation:isolate;overflow:hidden;background:#151926;color:#1c2838;cursor:pointer;font-family:'STZhongsong','Songti SC','SimSun',serif;animation:enter .45s ease-out}
-.vn-bg,.vn-light,.vn-blackout,.actor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.vn-bg,.vn-light,.bad-scare,.actor{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .vn-bg{object-fit:cover;object-position:50% 35%}
-.bad-cut{opacity:0;transition:opacity .22s ease}
-.bad-cut.on{opacity:1}
-.vn-blackout{background:#04060c;opacity:0}
-.vn-blackout.on{opacity:1}
+.vn-pure-black{background:#000}
+.bad-scare{z-index:2;opacity:0;background:#000}
+.bad-scare.good,.bad-scare.black,.bad-scare.bad{opacity:1}
+.bad-scare.bad .scare-flash{animation:horror-flicker .5s steps(1,end) both}
+@keyframes horror-flicker{
+  0%{opacity:1;filter:contrast(1.35) brightness(1.15);transform:scale(1.02) translate(0,0)}
+  12%{opacity:.15;filter:contrast(1.6) invert(.12);transform:scale(1.04) translate(-6px,3px)}
+  22%{opacity:1;filter:contrast(1.45) brightness(1.25);transform:scale(1.03) translate(5px,-4px)}
+  36%{opacity:.08;filter:brightness(.3);transform:scale(1.02) translate(-4px,-2px)}
+  46%{opacity:1;filter:contrast(1.5) saturate(1.4);transform:scale(1.05) translate(6px,4px)}
+  62%{opacity:.22;filter:contrast(1.8) brightness(1.3);transform:scale(1.02) translate(-5px,2px)}
+  74%{opacity:1;filter:contrast(1.4) brightness(1.1);transform:scale(1.03) translate(3px,-3px)}
+  88%{opacity:.12;filter:brightness(.2);transform:scale(1.01) translate(-2px,1px)}
+  100%{opacity:1;filter:contrast(1.3);transform:scale(1.02) translate(0,0)}
+}
 .vn-light{box-shadow:inset 0 0 12vh 1vh #24264026}
 .actor{transition:filter .4s,opacity .5s;filter:drop-shadow(0 0 2.6vh #fcfcff61);animation:breathe 7s infinite ease-in-out}
 .actor.listening{filter:brightness(.94)}
