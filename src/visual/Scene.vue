@@ -161,7 +161,7 @@ onBeforeUnmount(()=>{
       </Transition>
       <div class="speech">
         <div class="who">{{speaker || '旁白'}}<small>{{speaker==='白羽'?'BAI YU':speaker==='我'?'ME':speaker?'VOICE':'NARRATION'}}</small></div>
-        <div class="vn-text" :aria-label="text">{{text.slice(0,count)}}<span aria-hidden="true">{{text.slice(count)}}</span></div>
+        <div class="vn-text" :key="text" :aria-label="text">{{text.slice(0,count)}}<span aria-hidden="true">{{text.slice(count)}}</span></div>
         <div v-if="complete&&!choosing" class="more" aria-hidden="true"></div>
         <nav class="vn-tools" aria-label="剧情操作" @click.stop>
           <button v-for="[action,label] in controls" :key="action" :data-action="action"

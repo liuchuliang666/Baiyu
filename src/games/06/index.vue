@@ -13,7 +13,7 @@ function next(){
 </script>
 <template>
   <div class="film">
-    <video v-if="clip" :volume="volume" :key="index" :src="clip.url" autoplay controls @ended="ended=true" @error="error=true"/>
+    <video v-if="clip" :volume="volume" :key="index" :src="clip.url" autoplay controls playsinline @ended="ended=true" @error="error=true"/>
     <p v-if="error">视频无法播放，请换一个片段。</p>
     <strong v-if="shown">《{{clip.answer}}》</strong>
     <button v-else-if="ended" @click="shown=true">揭晓答案</button>

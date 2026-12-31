@@ -59,7 +59,8 @@ onBeforeUnmount(()=>{
 function start(){
   phase.value='roll'
   const distance=roll.value.offsetHeight+window.innerHeight
-  roll.value.animate([{transform:'translateY(0)'},{transform:`translateY(-${distance}px)`}],{
+  // Keep the last credit visible even if the device rotates during the roll.
+  roll.value.animate([{transform:'translateY(0)'},{transform:'translateY(calc(-100% - 100vh))'}],{
     duration:distance/(window.innerHeight*.062)*1000,fill:'forwards'
   }).onfinish=()=>phase.value='note'
 }

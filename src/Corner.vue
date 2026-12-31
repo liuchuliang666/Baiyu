@@ -27,7 +27,7 @@ onUnmounted(()=>observer.disconnect())
       </div>
       <button v-if="canUndo && target.tagName==='BODY'" title="回到上一步 (← / PageUp)" @click="$emit('previous')">↶ 上一步</button>
       <button title="立即保存 (Ctrl+S)" aria-label="立即保存" @click="$emit('save')"><svg viewBox="0 0 24 24"><path d="M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8"/></svg></button>
-      <button role="switch" :aria-checked="enabled" @click="$emit('toggle')">Penguin Mode <i/></button>
+      <button role="switch" aria-label="Penguin Mode" :aria-checked="enabled" @click="$emit('toggle')">Penguin Mode <i/></button>
     </div>
   </Teleport>
 </template>

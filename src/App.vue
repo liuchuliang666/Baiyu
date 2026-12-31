@@ -181,7 +181,11 @@ async function show(id){
 }
 async function finish(){if(await navigate(finishShow(slot.value,story.value.id)))close()}
 function setting(key,event){return write({...db.value,settings:{...db.value.settings,[key]:Number(event.target.value)}})}
-function fullscreen(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
+const canFullscreen=document.fullscreenEnabled
+async function fullscreen(){
+  try{await (document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}
+  catch{alert('浏览器不允许全屏，请在当前窗口继续游玩。')}
+}
 function exit(){if(confirm('进度已自动保存，退出《白羽》？')) window.close()}
 const status=ref('')
 let feedback
@@ -263,7 +267,7 @@ const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
           <p class="reading">字号预览：最后一排听得见吗？</p>
           <label>文字间隔 <input type="range" min="0" max="90" :value="db.settings.speed" @change="setting('speed',$event)">{{db.settings.speed}} ms</label>
           <label>总音量 <input type="range" min="0" max="1" step="0.01" v-model.number="volume" @change="saveVolume">{{Math.round(volume*100)}}%</label>
-          <button @click="fullscreen">切换全屏</button> <button v-if="slot" @click="open('host')">现场控制 · F8</button>
+          <button v-if="canFullscreen" @click="fullscreen">切换全屏</button> <button v-if="slot" @click="open('host')">现场控制 · F8</button>
           <p>空格 / 回车推进对白。每句自动保存，节目由现场人员手动结束。</p>
         </template>
         <template v-if="panel==='history'">

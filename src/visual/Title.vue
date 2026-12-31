@@ -1,12 +1,23 @@
 <script setup>
 import picture from '../art/1927.webp'
+import './web.css'
 
 defineProps({ hasSave: Boolean, subtitle: String })
 const emit = defineEmits(['start', 'resume', 'load', 'settings', 'games', 'about', 'exit'])
 const entries = [
   ['start', '开始游戏'], ['resume', '继续游戏'], ['load', '读取存档'],
-  ['settings', '设置'], ['games', '小游戏'], ['about', '关于'], ['exit', '退出游戏']
+  ['settings', '设置'], ['games', '小游戏'], ['about', '关于']
 ]
+const web=document.documentElement.classList.contains('web')
+if(!web) entries.push(['exit','退出游戏'])
+else if(document.fullscreenEnabled) entries.push(['fullscreen','切换全屏'])
+async function activate(action){
+  if(action!=='fullscreen')return emit(action)
+  try {
+    if(document.fullscreenElement)await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch { alert('当前浏览器不允许切换全屏，可继续在窗口内游玩。') }
+}
 </script>
 
 <template>
@@ -39,7 +50,7 @@ const entries = [
 
     <nav aria-label="主菜单">
       <button v-for="[action,label] in entries" :key="action" :data-action="action"
-        :disabled="action==='resume' && !hasSave" @click="emit(action)">{{label}}</button>
+         :disabled="action==='resume' && !hasSave" @click="activate(action)">{{label}}</button>
     </nav>
     <div class="edition">CLASS 15 <b>✦</b> NEW YEAR 2027</div>
   </section>

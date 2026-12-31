@@ -1,10 +1,11 @@
 {
   "name": "class15-party",
-  "version": "1.0.0-gamma",
+  "version": "1.0.0",
   "private": true,
   "main": "electron/main.cjs",
   "scripts": {
     "build": "vite build",
+    "build:web": "node scripts/web.mjs",
     "start": "npm run build && electron .",
     "dev": "vite",
     "pack": "npm run build && node scripts/pack.cjs",

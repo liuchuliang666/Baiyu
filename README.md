@@ -1,6 +1,39 @@
 # 武钢三中高三十五班元旦联欢趣味小游戏
 
-Electron + Vue 3 联欢抽奖应用。标题页提供开始、继续和全屏；抽奖页有 30 个编号，子页面目前为占位页。参与开发请看 [How to contribute / 贡献指南](CONTRIBUTING.md)。
+《白羽》v1.0.0 · 基于 Vue 3 的互动晚会，提供静态网页版和 Electron 桌面版。可从剧情进入八场节目、三次中场互动与四种结局，也可以从首页直接玩 30 格小游戏。每场晚会独立保存剧情、书签和奖池。参与开发请看 [贡献指南](CONTRIBUTING.md)。
+
+## 部署静态网页版
+
+1. 有成品时解压 `Class15-Web-1.0.0.zip`，将里面的 `index.html` 和 `assets/` 一起上传。自行构建时先按下节安装依赖，再安装含 libx264 的 FFmpeg 并加入 PATH，执行 `npm run build:web`，只上传 `release/web/` **里面**的内容。不要把源码、缓存或个人存档放上服务器。
+2. 支持域名根目录和子目录（如 `https://example.org/party/`，注意末尾斜杠），无需 Node 服务、数据库或路由回退。开启 HTTPS，保留文件名大小写，确保服务器正确返回 JS、CSS、MP4、M4A、MP3、WebP 的 MIME 类型，支持视频 Range 请求（206）。建议 HTML 不做长期缓存，先更新资源再更新首页。
+3. 用手机竖屏和横屏各试一次：点开始解锁声音，进入小游戏后刷新验证进度，再播放一段视频并拖动进度。推荐近期 Safari、Chrome 或 Edge。部分内置浏览器限制全屏、自动播放或本地存储，请改用系统浏览器。现场网络不稳定时建议使用桌面版。
+
+网页用 `localStorage` 的 `class15` 键；存档不上传，也不跨设备、浏览器或域名同步。同源子目录共享存档，部署不同班级版本建议使用不同子域名。清除站点数据会删除进度。**对外开放前请确认肖像、姓名、音乐及视频的传播授权**；班内回看建议在服务器设置访问限制。静态资源可被访客下载，不能用前端隐藏按钮代替权限控制。
+
+## 用 AI 工具改成自己的晚会
+
+在 DeepSeek Harness 或其他支持本地项目的编程助手中打开仓库根目录。先 `git switch -c customize-party`，将有权使用的素材放在独立目录。不要把含个人信息的照片、存档或密钥直接发给模型。每次只改一个模块，先审方案，再看差异、运行测试；不满意可切回原分支。
+
+| 想改什么 | 先让助手阅读 | 验收重点 |
+| --- | --- | --- |
+| 班名、封面、致谢 | `index.html`、`src/App.vue`、`src/Party.vue`、`src/visual/Title.vue`、`prompts/致谢.txt` | 首页、关于和片尾一致，保留寄语分隔行 |
+| 剧情与结局 | `prompts/galgame/story.md`、`src/story/script.js`、`src/story/flow.mjs`、`src/story/scenes.mjs` | 实际台词来自 JS；改行数后复核黑屏切点、CG、分值与回忆分支 |
+| 换节目或视频 | `electron/programs.json`、`src/stage/Stage.vue`、`prompts/programs/`、`scripts/web.mjs` | 名称与编号一致，检查字幕、播放时间点及手机编码兼容 |
+| 题库、奖池 | `src/games/`、`src/party.mjs`、`electron/save.cjs`、`tests/save.test.cjs` | 网页和桌面校验一致，旧存档不重抽，奖品总数与格数相符 |
+
+可以直接复制下面的指令，把方括号内容换成你的需求：
+
+```text
+先只读 README、贡献指南及相关源码，列出把晚会改成[班级和主题]的最小改动清单。
+第一步只替换首页标题、班名和致谢，不动剧情分支、存档格式和奖池。缺少的素材请列清单，不要自行联网下载。等我确认再修改。
+```
+
+```text
+把[第 02 场]替换为我提供的[视频路径、节目名和表演者]，检查旧节目特效是否仍适用。
+保留节目 ID、返回剧情和断点续播。修改后运行 npm test、npm run build:web 和 node tests/web.mjs，报告失败项与 git diff 摘要，不要自动提交或推送。
+```
+
+`node tests/web.mjs` 使用本机 Edge 在子目录模拟六种触屏尺寸；使用 Chrome 时可先设置 `$env:BROWSER_CHANNEL='chrome'`。模拟不能代替真机试播。大视频首次转换需要时间，后续按内容复用 `release/web-media/` 缓存。
 
 ## 开发与预览
 
@@ -10,6 +43,7 @@ Electron + Vue 3 联欢抽奖应用。标题页提供开始、继续和全屏；
 npm ci
 npm run dev     # 浏览器开发服务器，按 Ctrl+C 结束
 npm run build   # 离线网页：用 Edge 或 Chrome 打开 dist/index.html
+npm run build:web # 静态服务器版：release/web/，需 FFmpeg
 npm start       # 重新构建并启动 Electron
 ```
 
@@ -22,7 +56,7 @@ npm start       # 重新构建并启动 Electron
 | 目标 | 命令 | 分发内容 |
 | --- | --- | --- |
 | 免安装版 | `npm run pack` | `release/Class15/` 整个文件夹，不能只复制 exe |
-| 安装向导 | `npm run installer` | 只需发送 `release/Class15-Setup-0.1.0-x64.exe`，版本取自 package.json |
+| 安装向导 | `npm run installer` | 只需发送 `release/Class15-Setup-1.0.0-x64.exe`，版本取自 package.json |
 
 **双击无窗口且未生成存档？** 部分工作区内 Electron 在加载应用前就会退出（曾观察到退出码 `0x80000003`）。请将整个 `release/Class15` 复制到工作区以外的可写新目录再启动，或用安装包安装到默认位置。换目录后不会自动同步新构建，更新前请备份存档。桌面测试在系统临时目录的独立副本上运行。
 

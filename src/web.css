@@ -1,0 +1,38 @@
+html.web{touch-action:manipulation;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+html.web .corner{bottom:calc(3px + env(safe-area-inset-bottom));right:max(5px,env(safe-area-inset-right))}
+html.web .desk{max-height:calc(100dvh - 90px - env(safe-area-inset-bottom));overscroll-behavior:contain}
+@media(max-width:900px),(max-height:600px),(orientation:portrait){
+  html.web .corner{gap:0;max-width:98vw}
+  html.web .corner button,html.web .size summary{min-height:34px;display:flex;align-items:center}
+  html.web .corner .size label{width:min(250px,88vw);margin:0;padding:12px}
+  html.web .corner .size input{flex:1;min-width:0}
+  html.web .desk{width:94vw;max-width:94vw;font-size:15px}
+  html.web .desk .paper{padding:0 12px 16px}
+  html.web .desk .bar{padding:8px 0;gap:6px}
+  html.web .desk h2{font-size:19px;letter-spacing:0}
+  html.web .desk button{min-height:42px;padding:8px;overflow-wrap:anywhere}
+  html.web .desk .bar button{flex:none}
+  html.web .live-stage .controls{bottom:calc(44px + env(safe-area-inset-bottom));font-size:13px;gap:4px;padding:6px;max-width:calc(96vw - env(safe-area-inset-left) - env(safe-area-inset-right));max-height:55dvh;overflow:auto}
+  html.web .live-stage .controls button{min-height:36px;padding:6px 9px}
+  html.web .live-stage .controls input{width:clamp(95px,32vw,260px)}
+  html.web .live-stage .cue{font-size:13px;padding:0}
+  html.web .live-stage .cue small{display:none}
+  html.web .live-stage.skit{padding-bottom:calc(44px + env(safe-area-inset-bottom))}
+  html.web .live-stage.skit .controls{bottom:auto;flex:none}
+  html.web .live-stage .captions{font-size:clamp(16px,calc(1rem * var(--reading)),28px);max-height:42dvh;overflow:auto;padding:20px 5vw 10px}
+  html.web .live-stage .curtain{font-size:16px;padding:12px}
+  html.web .live-stage .curtain button{margin:3px}
+}
+@media(max-width:560px){
+  html.web .desk .slots{grid-template-columns:1fr}
+  html.web .corner button[role=switch]{font-size:0;gap:0}
+  html.web .corner .volume{padding:0 4px}
+  html.web .corner .volume output{display:none}
+  html.web .corner .size summary{padding:3px}
+  html.web .corner button{white-space:nowrap}
+  html.web .live-stage .cue{width:100%;text-align:center}
+}
+@media(max-height:480px){
+  html.web .live-stage .captions{font-size:clamp(15px,calc(11px * var(--reading)),21px);padding-block:6px;max-height:34dvh}
+  html.web .live-stage.skit .controls{max-height:38dvh}
+}

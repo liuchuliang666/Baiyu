@@ -1,5 +1,6 @@
 <script setup>
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref, nextTick, onBeforeUnmount } from 'vue'
+import './party-mobile.css'
 import Wheel from './Wheel.vue'
 import { games, selectGame, enterWheel } from './party.mjs'
 import clips from './games/06/clips'
@@ -21,10 +22,18 @@ const game = computed(()=>{
 const direction = ref('normal')
 const modal = ref(null), hero = ref(null), selected = ref(null), motion = ref(''), speed = ref('')
 const full = ref(!!document.fullscreenElement)
-function fullscreen() {
-  if (document.fullscreenElement) document.exitFullscreen().then(()=>full.value=false)
-  else document.documentElement.requestFullscreen().then(()=>full.value=true)
+const web=document.documentElement.classList.contains('web')
+const canFullscreen=ref(!web || !!(document.fullscreenEnabled && document.documentElement.requestFullscreen))
+const syncFullscreen=()=>full.value=!!document.fullscreenElement
+document.addEventListener('fullscreenchange',syncFullscreen)
+onBeforeUnmount(()=>document.removeEventListener('fullscreenchange',syncFullscreen))
+async function fullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen()
+  } catch { if(web)canFullscreen.value=false }
 }
+const container=ref(null)
 async function choose(n, event) {
   const from = event?.currentTarget.querySelector('img').getBoundingClientRect()
   selected.value = n
@@ -40,7 +49,10 @@ async function choose(n, event) {
   hero.value.animate([{transform:`translate(${dx}px,${dy}px) scale(${from.width/to.width})`}, {transform:'none'}], {duration:440, easing:'cubic-bezier(.2,.7,.2,1)'})
 }
 async function commit(next, navigate = true) {
-  if (await props.persist(next) && navigate) modal.value?.close()
+  if (await props.persist(next) && navigate) {
+    modal.value?.close()
+    if(web){await nextTick();container.value?.scrollTo(0,0)}
+  }
 }
 function finish(again=false) {
   const {done, current} = state.value
@@ -54,14 +66,14 @@ const replay=ref(false)
 </script>
 
 <template>
-  <main v-if="state">
+  <main v-if="state" class="party" ref="container">
     <LobbyMusic :synth="interlude" :volume="volume" :active="!state.current || (interlude && ![2,5,6].includes(game))" :enabled="state.music !== false" :busy="busy" @change="commit({...state, music:$event}, false)" />
     <header>
       <div class="brand">武钢三中 · 高三十五班</div>
       <div class="tools">
         <button :disabled="busy" @click="emit('home')">返回标题</button>
         <button :disabled="busy" @click="emit('load')">存档管理 · 晚会 0{{slotNumber}}</button>
-        <button @click="fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>{{full?'退出全屏':'全屏'}}</button>
+        <button v-if="canFullscreen" @click="fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>{{full?'退出全屏':'全屏'}}</button>
       </div>
     </header>
     <template v-if="!state.current">

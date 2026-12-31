@@ -1,0 +1,67 @@
+/* Title and visual novel: allow either orientation, leaving the bottom strip to Corner. */
+html.web .opening, html.web .vn-scene, html.web .credits {
+  --foot:calc(44px + env(safe-area-inset-bottom, 0px));
+  --left:max(3vw, env(safe-area-inset-left, 0px));
+  --right:max(3vw, env(safe-area-inset-right, 0px));
+}
+html.web .opening nav button, html.web .vn-scene button, html.web .credits button {touch-action:manipulation}
+html.web .credits .speed {bottom:max(12px, env(safe-area-inset-bottom));right:var(--right)}
+@media (max-width:1100px), (max-height:640px), (orientation:portrait) {
+  html.web .opening nav {left:var(--left);right:var(--right);bottom:max(10%,var(--foot))}
+  html.web .opening nav button {font-size:clamp(13px,1.95vw,21px);min-height:44px;padding:.45em .32em;letter-spacing:.04em;white-space:nowrap;gap:.32em}
+  html.web .opening .edition {display:none}
+  html.web .opening .cover {left:max(5vw,env(safe-area-inset-left));top:max(10%,env(safe-area-inset-top));width:min(28vw,44dvh)}
+  html.web .opening .sub {font-size:clamp(11px,1.65vw,19px)}
+  html.web .opening .haze {background:linear-gradient(to top,#fff 0%,#fafbfff5 18%,transparent 43%),radial-gradient(ellipse 55% 87% at 13% 30%,#f8f8ffeb,#e9effba8 47%,transparent 74%)}
+
+  html.web .vn-scene .speech {padding:8px var(--right) var(--foot) var(--left);grid-template-columns:12vw minmax(0,1fr);gap:6px 2vw;min-height:0}
+  html.web .vn-scene .speech .who {font-size:clamp(14px,calc(1.6vw * var(--reading)),29px);line-height:1.45;align-self:start}
+  html.web .vn-scene .who small {display:none}
+  html.web .vn-scene .vn-text {font-size:clamp(15px,calc(max(10px,1.55vw) * var(--reading)),32px);line-height:1.42;max-height:31dvh;overflow:auto;overscroll-behavior:contain;padding-right:12px}
+  html.web .vn-scene .more {right:var(--right);bottom:calc(var(--foot) + 54px);width:8px;height:8px;border-width:0 2px 2px 0}
+  html.web .vn-scene .vn-tools {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));padding:0;gap:0;border-top:1px solid #465f8620}
+  html.web .vn-scene .vn-tools button {font-size:clamp(13px,1.9vw,18px);min-height:40px;padding:0;letter-spacing:0}
+  html.web .vn-scene .vn-tools button::before {display:none}
+  html.web .vn-scene .vn-tools button.active {background:#a11c3910;box-shadow:inset 0 -2px currentColor}
+  html.web .vn-scene .vn-choices {padding:max(8px,env(safe-area-inset-top)) var(--right) 10px var(--left);justify-content:flex-start;align-items:center;overflow:auto;overscroll-behavior:contain}
+  html.web .vn-scene .vn-choices~.speech {padding:5px var(--right) var(--foot) var(--left);gap:4px 2vw;grid-template-columns:12vw minmax(0,1fr)}
+  html.web .vn-scene .vn-choices~.speech .vn-text {max-height:19dvh}
+  html.web .vn-scene .vn-choices .responses, html.web .vn-scene .vn-choices .paper {margin-block:auto;width:100%;max-width:900px;display:grid;gap:6px}
+  html.web .vn-scene .vn-choices .paper {padding:14px;gap:0}
+  html.web .vn-scene .paper-title {font-size:clamp(16px,2.6vw,24px);letter-spacing:.12em}
+  html.web .vn-scene .vn-choices button {min-height:44px;width:100%;font-size:clamp(15px,calc(max(10px,1.5vw) * var(--reading)),28px);padding:6px 8px;line-height:1.38;gap:.5em;overflow-wrap:anywhere}
+  html.web .vn-scene .notice {font-size:16px;top:max(5%,env(safe-area-inset-top))}
+  html.web .vn-scene .final-words {font-size:clamp(18px,calc(max(12px,2vw) * var(--reading)),34px);overflow:auto;padding:4vh 7vw}
+  html.web .credits .card {font-size:clamp(30px,7vw,64px)}
+  html.web .credits .roll {width:88vw;font-size:clamp(16px,calc(max(11px,1.6vw) * var(--reading)),29px)}
+  html.web .credits .note {width:88vw;font-size:clamp(15px,min(4.8vw,4.8dvh),32px);line-height:1.6;overflow-wrap:anywhere}
+  html.web .credits .greeting {font-size:clamp(18px,5.4vw,48px)}
+}
+@media (orientation:portrait), (max-width:640px) {
+  html.web .opening .portrait {object-position:56% center}
+  html.web .opening .cover {width:min(47vw,32dvh);top:max(11%,env(safe-area-inset-top));left:7%}
+  html.web .opening .sub {font-size:clamp(11px,2.8vw,20px);letter-spacing:.05em;text-shadow:0 0 5px white}
+  html.web .opening .haze {background:linear-gradient(to top,#fff 0%,#fafbfff5 21%,transparent 45%),radial-gradient(ellipse 85% 55% at 9% 26%,#f8f8fff2,#e9effbb0 47%,transparent 78%)}
+  html.web .opening nav {display:grid;grid-template-columns:repeat(3,1fr);gap:4px;bottom:max(10%,var(--foot))}
+  html.web .opening nav button {justify-content:center;min-height:clamp(44px,6.8dvh,70px);font-size:clamp(14px,4vw,24px)}
+  html.web .opening nav button[data-action=fullscreen] {position:fixed;right:var(--right);top:env(safe-area-inset-top,0px);font-size:14px;background:#fff9;min-height:40px;padding:0 .8em}
+  html.web .vn-scene .actor {height:82%;width:100%}
+  html.web .vn-scene .actor img {height:121%;top:-9%}
+  html.web .vn-scene .actor .face3 {height:112%;top:0}
+  html.web .vn-scene .actor .face1866 {height:118%;top:3%}
+  html.web .vn-scene .speech, html.web .vn-scene .vn-choices~.speech {grid-template-columns:minmax(0,1fr);padding-inline:4vw}
+  html.web .vn-scene .speech .who, html.web .vn-scene .vn-choices~.speech .who {text-align:left;font-size:clamp(16px,4.2vw,25px);color:#88324a}
+  html.web .vn-scene .vn-text {font-size:clamp(16px,calc(max(11px,2.4vw) * var(--reading)),32px);line-height:1.55}
+  html.web .vn-scene .paper button small {display:block;margin-left:0;font-size:.87em}
+  html.web .vn-scene .vn-tools button {font-size:clamp(13px,3.5vw,18px)}
+}
+@media (max-height:540px) and (orientation:landscape) {
+  html.web .opening nav button::before {display:none}
+  html.web .opening .cover {width:40dvh;top:max(7%,env(safe-area-inset-top))}
+  html.web .opening .haze {background:linear-gradient(to top,#fff 0%,#fafbfff0 25%,transparent 50%),radial-gradient(ellipse 52% 110% at 9% 32%,#f8f8ffeb,#e9effba8 47%,transparent 75%)}
+  html.web .vn-scene .speech, html.web .vn-scene .vn-choices~.speech {grid-template-columns:12vw minmax(0,1fr);gap:2px 1vw;padding:3px var(--right) var(--foot) var(--left)}
+  html.web .vn-scene .vn-choices .paper {grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px;padding:7px 10px}
+  html.web .vn-scene .paper-title {grid-column:1/-1;padding-bottom:3px}
+  html.web .vn-scene .vn-choices button {min-height:40px;padding:4px;line-height:1.26}
+  html.web .vn-scene .vn-tools button {min-height:36px;font-size:14px}
+}
